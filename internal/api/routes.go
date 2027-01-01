@@ -49,6 +49,9 @@ func SetupRoutes(r *gin.Engine) {
 		authed.GET("/kv/schema", kv.Schema)
 		authed.GET("/kv/:alias", kv.List)
 		authed.GET("/kv/:alias/:id", kv.Get)
+		authed.POST("/kv/:alias", kv.Create)
+		authed.PUT("/kv/:alias/:id", kv.Update)
+		authed.DELETE("/kv/:alias/:id", kv.Delete)
 
 		// 客户申请(登录即可;业务校验在服务层)
 		authed.GET("/customer", business.CustomerList)

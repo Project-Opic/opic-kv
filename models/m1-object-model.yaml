@@ -36,7 +36,7 @@ aggregates:
         label: 计费模式
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-BILLING-MODE
+          id: DICT-BILLING-MODE
           typeCode: BILLING_MODE
         required: true
       - name: contactName
@@ -57,7 +57,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-TENANT-STATUS
+          id: DICT-TENANT-STATUS
           typeCode: TENANT_STATUS
         required: true
       - name: defaultQuotaGB
@@ -131,7 +131,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-NS-STATUS
+          id: DICT-NS-STATUS
           typeCode: NS_STATUS
         required: true
       - name: quotaGB
@@ -225,7 +225,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-KVE-STATUS
+          id: DICT-KVE-STATUS
           typeCode: KVE_STATUS
         required: true
       - name: writeTime
@@ -302,7 +302,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-BLK-STATUS
+          id: DICT-BLK-STATUS
           typeCode: BLK_STATUS
         required: true
     invariants:
@@ -351,7 +351,7 @@ aggregates:
         label: 淘汰优先级
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-EVICT-PRIORITY
+          id: DICT-EVICT-PRIORITY
           typeCode: EVICT_PRIORITY
         required: true
       - name: enabled
@@ -386,7 +386,7 @@ aggregates:
         label: 配额主体类型
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-QUOTA-SUBJECT
+          id: DICT-QUOTA-SUBJECT
           typeCode: QUOTA_SUBJECT
         required: true
       - name: subjectId
@@ -418,7 +418,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-QUOTA-STATUS
+          id: DICT-QUOTA-STATUS
           typeCode: QUOTA_STATUS
         required: true
 
@@ -479,7 +479,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-POOL-STATUS
+          id: DICT-POOL-STATUS
           typeCode: POOL_STATUS
         required: true
 
@@ -530,7 +530,7 @@ aggregates:
         label: 健康状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-CLU-HEALTH
+          id: DICT-CLU-HEALTH
           typeCode: CLU_HEALTH
         required: true
       - name: lastProbeTime
@@ -586,7 +586,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-NODE-STATUS
+          id: DICT-NODE-STATUS
           typeCode: NODE_STATUS
         required: true
       - name: lastHeartbeat
@@ -614,7 +614,7 @@ aggregates:
         label: 厂商
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-VENDOR
+          id: DICT-VENDOR
           typeCode: VENDOR
         required: true
       - name: cardModel
@@ -625,14 +625,14 @@ aggregates:
         label: 直通路径
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-PATH-TYPE
+          id: DICT-PATH-TYPE
           typeCode: PATH_TYPE
         required: true
       - name: probeResult
         label: 能力探测结论
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-PROBE-RESULT
+          id: DICT-PROBE-RESULT
           typeCode: PROBE_RESULT
         required: true
       - name: bwGBps
@@ -647,7 +647,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-CHANNEL-STATUS
+          id: DICT-CHANNEL-STATUS
           typeCode: CHANNEL_STATUS
         required: true
       - name: probeTime
@@ -704,7 +704,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-CLIENT-STATUS
+          id: DICT-CLIENT-STATUS
           typeCode: CLIENT_STATUS
         required: true
       - name: lastHeartbeat
@@ -763,7 +763,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-BUF-STATUS
+          id: DICT-BUF-STATUS
           typeCode: BUF_STATUS
         required: true
 
@@ -787,7 +787,7 @@ aggregates:
         label: 统计主体类型
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-MTR-SUBJECT
+          id: DICT-MTR-SUBJECT
           typeCode: MTR_SUBJECT
         required: true
       - name: subjectId
@@ -856,7 +856,7 @@ aggregates:
         label: 监控指标
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-ALARM-METRIC
+          id: DICT-ALARM-METRIC
           typeCode: ALARM_METRIC
         required: true
       - name: operator
@@ -875,7 +875,7 @@ aggregates:
         label: 级别
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-ALARM-LEVEL
+          id: DICT-ALARM-LEVEL
           typeCode: ALARM_LEVEL
         required: true
       - name: enabled
@@ -916,7 +916,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-ALARM-STATUS
+          id: DICT-ALARM-STATUS
           typeCode: ALARM_STATUS
         required: true
       - name: handler
@@ -956,7 +956,7 @@ aggregates:
         label: 操作类型
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-AUDIT-ACTION
+          id: DICT-AUDIT-ACTION
           typeCode: AUDIT_ACTION
         required: true
       - name: objectType
@@ -996,7 +996,7 @@ aggregates:
         label: 审批类型
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-APPROVAL-TYPE
+          id: DICT-APPROVAL-TYPE
           typeCode: APPROVAL_TYPE
         required: true
       - name: bizNo
@@ -1015,7 +1015,7 @@ aggregates:
         label: 审批结论
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-APPROVAL-RESULT
+          id: DICT-APPROVAL-RESULT
           typeCode: APPROVAL_RESULT
         required: true
       - name: opinion
@@ -1079,7 +1079,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-BILLING-STATUS
+          id: DICT-BILLING-STATUS
           typeCode: BILLING_STATUS
         required: true
 
@@ -1159,7 +1159,7 @@ aggregates:
         label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-BILL-STATUS
+          id: DICT-BILL-STATUS
           typeCode: BILL_STATUS
         required: true
       - name: issueTime
@@ -1174,7 +1174,7 @@ aggregates:
             label: 计费项
             type: DictionaryRef
             dictionaryRef:
-              dictionaryId: DICT-BILL-ITEM
+              id: DICT-BILL-ITEM
               typeCode: BILL_ITEM
             required: true
           - name: quantity
@@ -1205,22 +1205,22 @@ aggregates:
 # ══════════════════════════════════════════════════════════
 # 数据字典
 # ══════════════════════════════════════════════════════════
-dictionaries:
-  - dictionaryId: DICT-BILLING-MODE
+data_dictionaries:
+  - id: DICT-BILLING-MODE
     typeCode: BILLING_MODE
     name: 计费模式
     items:
       - { code: BY_USAGE, label: 按用量 }
       - { code: BY_CAPACITY, label: 按容量 }
       - { code: MONTHLY, label: 包年包月 }
-  - dictionaryId: DICT-TENANT-STATUS
+  - id: DICT-TENANT-STATUS
     typeCode: TENANT_STATUS
     name: 租户状态
     items:
       - { code: PENDING, label: 待开通 }
       - { code: ACTIVE, label: 启用 }
       - { code: SUSPENDED, label: 停用 }
-  - dictionaryId: DICT-NS-STATUS
+  - id: DICT-NS-STATUS
     typeCode: NS_STATUS
     name: 命名空间状态
     items:
@@ -1229,7 +1229,7 @@ dictionaries:
       - { code: SUSPENDED, label: 停用 }
       - { code: PENDING_DELETE, label: 待删除 }
       - { code: DELETED, label: 已删除 }
-  - dictionaryId: DICT-KVE-STATUS
+  - id: DICT-KVE-STATUS
     typeCode: KVE_STATUS
     name: KV 条目状态
     items:
@@ -1238,7 +1238,7 @@ dictionaries:
       - { code: PENDING_RECYCLE, label: 待回收 }
       - { code: RECYCLED, label: 已回收 }
       - { code: WRITE_FAILED, label: 写入失败 }
-  - dictionaryId: DICT-BLK-STATUS
+  - id: DICT-BLK-STATUS
     typeCode: BLK_STATUS
     name: 数据块状态
     items:
@@ -1246,40 +1246,40 @@ dictionaries:
       - { code: DEGRADED, label: 降级 }
       - { code: REBUILDING, label: 重建中 }
       - { code: LOST, label: 丢失 }
-  - dictionaryId: DICT-EVICT-PRIORITY
+  - id: DICT-EVICT-PRIORITY
     typeCode: EVICT_PRIORITY
     name: 淘汰优先级
     items:
       - { code: LOW, label: 低 }
       - { code: MEDIUM, label: 中 }
       - { code: HIGH, label: 高 }
-  - dictionaryId: DICT-QUOTA-SUBJECT
+  - id: DICT-QUOTA-SUBJECT
     typeCode: QUOTA_SUBJECT
     name: 配额主体类型
     items:
       - { code: TENANT, label: 租户 }
       - { code: NAMESPACE, label: 命名空间 }
-  - dictionaryId: DICT-QUOTA-STATUS
+  - id: DICT-QUOTA-STATUS
     typeCode: QUOTA_STATUS
     name: 配额状态
     items:
       - { code: ACTIVE, label: 生效 }
       - { code: FROZEN, label: 已冻结 }
-  - dictionaryId: DICT-POOL-STATUS
+  - id: DICT-POOL-STATUS
     typeCode: POOL_STATUS
     name: 存储池状态
     items:
       - { code: ACTIVE, label: 启用 }
       - { code: MAINTENANCE, label: 维护 }
       - { code: DISABLED, label: 停用 }
-  - dictionaryId: DICT-CLU-HEALTH
+  - id: DICT-CLU-HEALTH
     typeCode: CLU_HEALTH
     name: 集群健康状态
     items:
       - { code: HEALTHY, label: 健康 }
       - { code: DEGRADED, label: 降级 }
       - { code: UNAVAILABLE, label: 不可用 }
-  - dictionaryId: DICT-NODE-STATUS
+  - id: DICT-NODE-STATUS
     typeCode: NODE_STATUS
     name: 节点状态
     items:
@@ -1288,7 +1288,7 @@ dictionaries:
       - { code: MAINTENANCE, label: 维护 }
       - { code: DRAINING, label: 下线中 }
       - { code: OFFLINE, label: 已下线 }
-  - dictionaryId: DICT-VENDOR
+  - id: DICT-VENDOR
     typeCode: VENDOR
     name: 厂商
     items:
@@ -1296,14 +1296,14 @@ dictionaries:
       - { code: METAX, label: METAX }
       - { code: KUNLUN, label: KUNLUN }
       - { code: ASCEND, label: ASCEND }
-  - dictionaryId: DICT-PATH-TYPE
+  - id: DICT-PATH-TYPE
     typeCode: PATH_TYPE
     name: 直通路径类型
     items:
       - { code: DMA_BUF, label: dma-buf }
       - { code: PEERMEM, label: peermem }
       - { code: URMA, label: URMA }
-  - dictionaryId: DICT-PROBE-RESULT
+  - id: DICT-PROBE-RESULT
     typeCode: PROBE_RESULT
     name: 通道探测结论
     items:
@@ -1311,27 +1311,27 @@ dictionaries:
       - { code: PARTIAL, label: 部分 }
       - { code: UNAVAILABLE, label: 不可用 }
       - { code: UNPROBED, label: 未探测 }
-  - dictionaryId: DICT-CHANNEL-STATUS
+  - id: DICT-CHANNEL-STATUS
     typeCode: CHANNEL_STATUS
     name: 通道状态
     items:
       - { code: ENABLED, label: 启用 }
       - { code: DISABLED, label: 停用 }
-  - dictionaryId: DICT-CLIENT-STATUS
+  - id: DICT-CLIENT-STATUS
     typeCode: CLIENT_STATUS
     name: 客户端状态
     items:
       - { code: ONLINE, label: 在线 }
       - { code: OFFLINE, label: 离线 }
       - { code: DEREGISTERED, label: 已注销 }
-  - dictionaryId: DICT-BUF-STATUS
+  - id: DICT-BUF-STATUS
     typeCode: BUF_STATUS
     name: 缓冲注册状态
     items:
       - { code: REGISTERED, label: 已注册 }
       - { code: UNREGISTERED, label: 已注销 }
       - { code: INVALID, label: 失效 }
-  - dictionaryId: DICT-MTR-SUBJECT
+  - id: DICT-MTR-SUBJECT
     typeCode: MTR_SUBJECT
     name: 指标主体类型
     items:
@@ -1339,7 +1339,7 @@ dictionaries:
       - { code: NAMESPACE, label: 命名空间 }
       - { code: CHANNEL, label: 通道 }
       - { code: CLUSTER, label: 集群 }
-  - dictionaryId: DICT-ALARM-METRIC
+  - id: DICT-ALARM-METRIC
     typeCode: ALARM_METRIC
     name: 告警监控指标
     items:
@@ -1348,14 +1348,14 @@ dictionaries:
       - { code: BANDWIDTH, label: 带宽 }
       - { code: LAT_P99, label: 时延P99 }
       - { code: PROBE_FAIL, label: 通道探测失败 }
-  - dictionaryId: DICT-ALARM-LEVEL
+  - id: DICT-ALARM-LEVEL
     typeCode: ALARM_LEVEL
     name: 告警级别
     items:
       - { code: INFO, label: 提示 }
       - { code: WARN, label: 警告 }
       - { code: CRITICAL, label: 严重 }
-  - dictionaryId: DICT-ALARM-STATUS
+  - id: DICT-ALARM-STATUS
     typeCode: ALARM_STATUS
     name: 告警状态
     items:
@@ -1363,7 +1363,7 @@ dictionaries:
       - { code: ACKNOWLEDGED, label: 处置中 }
       - { code: CLOSED, label: 已关闭 }
       - { code: IGNORED, label: 已忽略 }
-  - dictionaryId: DICT-AUDIT-ACTION
+  - id: DICT-AUDIT-ACTION
     typeCode: AUDIT_ACTION
     name: 审计操作类型
     items:
@@ -1373,7 +1373,7 @@ dictionaries:
       - { code: APPROVE, label: 审批 }
       - { code: BILLING, label: 出账 }
       - { code: PROBE, label: 探测 }
-  - dictionaryId: DICT-APPROVAL-TYPE
+  - id: DICT-APPROVAL-TYPE
     typeCode: APPROVAL_TYPE
     name: 审批类型
     items:
@@ -1382,26 +1382,26 @@ dictionaries:
       - { code: QUOTA_EXPAND, label: 配额扩容 }
       - { code: NODE_OFFLINE, label: 节点下线 }
       - { code: BILL_REVIEW, label: 账单审核 }
-  - dictionaryId: DICT-APPROVAL-RESULT
+  - id: DICT-APPROVAL-RESULT
     typeCode: APPROVAL_RESULT
     name: 审批结论
     items:
       - { code: APPROVE, label: 通过 }
       - { code: REJECT, label: 驳回 }
-  - dictionaryId: DICT-BILLING-STATUS
+  - id: DICT-BILLING-STATUS
     typeCode: BILLING_STATUS
     name: 计费规则状态
     items:
       - { code: ACTIVE, label: 生效 }
       - { code: DISABLED, label: 停用 }
-  - dictionaryId: DICT-BILL-ITEM
+  - id: DICT-BILL-ITEM
     typeCode: BILL_ITEM
     name: 计费项类型
     items:
       - { code: CAPACITY, label: 容量 }
       - { code: DIRECT_TRAFFIC, label: 直通流量 }
       - { code: FALLBACK_TRAFFIC, label: 回退流量 }
-  - dictionaryId: DICT-BILL-STATUS
+  - id: DICT-BILL-STATUS
     typeCode: BILL_STATUS
     name: 账单状态
     items:
@@ -1409,7 +1409,7 @@ dictionaries:
       - { code: PENDING_REVIEW, label: 待审核 }
       - { code: PUBLISHED, label: 已发布 }
       - { code: ADJUSTED, label: 已调整 }
-  - dictionaryId: DICT-FAIL-REASON
+  - id: DICT-FAIL-REASON
     typeCode: FAIL_REASON
     name: 失败原因
     items:
@@ -1421,7 +1421,7 @@ dictionaries:
       - { code: INVALID_ARG, label: 参数非法 }
       - { code: QUOTA_EXCEED, label: 资源超限 }
       - { code: OTHER, label: 其他 }
-  - dictionaryId: DICT-EC-SCHEME
+  - id: DICT-EC-SCHEME
     typeCode: EC_SCHEME
     name: EC 参数档
     items:

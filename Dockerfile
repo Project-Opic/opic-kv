@@ -9,7 +9,8 @@ COPY configs ./configs
 COPY models ./models
 COPY migrations ./migrations
 COPY frontend/dist ./frontend/dist
-RUN chmod +x ./opic-kv
+COPY forms ./forms
+RUN chmod +x ./opic-kv && chmod -R a+rX ./models ./configs ./migrations ./frontend/dist ./forms
 USER app
 EXPOSE 9680
 ENTRYPOINT ["/app/opic-kv"]

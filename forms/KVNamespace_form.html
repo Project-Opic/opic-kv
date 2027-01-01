@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>KV命名空间录入</title><style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#f0f2f5;padding:24px}
+.card{width:90%;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06);padding:32px 36px}
+.t{font-size:18px;font-weight:600;color:#1a1a2e;margin-bottom:4px}.s{font-size:13px;color:#8b8fa3;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.f{display:flex;flex-direction:column;gap:6px}.f label{font-size:13px;font-weight:500;color:#374151;display:flex;gap:6px;align-items:center}
+.pk{font-size:10px;background:#eef2ff;color:#4f46e5;padding:1px 6px;border-radius:8px}
+.f input,.f select{padding:9px 12px;border:1px solid #d1d5db;border-radius:9px;font-size:14px;outline:none;background:#fff;width:100%}
+.f input:focus,.f select:focus{border-color:#2266e3;box-shadow:0 0 0 3px rgba(34,102,227,.18)}
+.f input[readonly]{background:#f3f4f6;color:#6b7280;cursor:not-allowed}
+.act{margin-top:24px;display:flex;gap:12px;justify-content:flex-end}
+.btn{padding:10px 24px;border:none;border-radius:9px;font-size:14px;cursor:pointer;font-weight:500}
+.bp{background:linear-gradient(135deg,#2266e3,#1a56d4);color:#fff}
+.bs{background:#f3f4f6;color:#374151}
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;align-items:center;justify-content:center}
+.mo.on{display:flex}.md{background:#fff;border-radius:14px;padding:32px 36px;box-shadow:0 20px 60px rgba(0,0,0,.2);max-width:400px;text-align:center}
+.mi{font-size:40px;margin-bottom:12px}.mt{font-size:16px;font-weight:600;color:#1a1a2e;margin-bottom:6px}.mb{font-size:14px;color:#6b7280;margin-bottom:20px}
+.mb code{background:#eef2ff;color:#4f46e5;padding:2px 8px;border-radius:6px}
+</style></head><body><div class="card"><div class="t">KV命名空间录入</div><div class="s">opic-kv · 智算底座KV语义存储</div><form id="fm" onsubmit="return go(event)"><div class="grid"><div class="f"><label>命名空间编号<span class="pk">自动生成</span></label><input type="text" id="nsNo" readonly></div><div class="f"><label>命名空间名称</label><input type="text" id="nsName" required></div><div class="f"><label>所属租户</label><select id="tenantId" data-fk="TENANT" required><option value="">请选择</option></select></div><div class="f"><label>存储池</label><select id="poolId" data-fk="STORAGE" required><option value="">请选择</option></select></div><div class="f"><label>生命周期策略</label><select id="policyId" data-fk="LIFECYCLE"><option value="">请选择</option></select></div><div class="f"><label>状态</label><select id="status" data-dict="DICT-NS-STATUS" required><option value="">请选择</option></select></div><div class="f"><label>容量上限</label><input type="number" id="quotaGB" step="any" required></div><div class="f"><label>已用容量</label><input type="number" id="usedGB" step="any" required></div><div class="f"><label>KV 条目数</label><input type="number" id="entryCount" step="any" required></div><div class="f"><label>创建时间</label><input type="datetime-local" id="createTime"></div><div class="f"><label>停用时间</label><input type="datetime-local" id="suspendTime"></div></div><div class="act"><button type="button" class="btn bs" onclick="rst()">重置</button><button type="submit" class="btn bp">保存</button></div></form></div><div class="mo" id="ok"><div class="md"><div class="mi">✅</div><div class="mt">录入成功</div><div class="mb">编号：<code id="nid">—</code></div><button class="btn bp" onclick="okRst()">继续录入</button></div></div><script>
+var API='https://opic-kv.opic-dev.ccoe.tech',ALIAS='KVNamespace',REQ=["nsName", "tenantId", "poolId", "status", "quotaGB", "usedGB", "entryCount", "createTime"];
+async function ld(){
+  document.querySelectorAll('select[data-dict]').forEach(async s=>{
+    try{let r=await fetch(API+'/api/kv/schema');let d=await r.json();
+      let dic=(d.data.dictionaries||[]).find(x=>x.id===s.dataset.dict);
+      if(dic&&dic.types&&dic.types[0])dic.types[0].items.forEach(it=>{
+        let o=document.createElement('option');o.value=it.code;o.text=it.label+'（'+it.code+'）';s.appendChild(o);});
+    }catch(e){console.error(e)}
+  });
+  document.querySelectorAll('select[data-fk]').forEach(async s=>{
+    if(!s.dataset.fk)return;
+    try{let r=await fetch(API+'/api/kv/'+s.dataset.fk);let d=await r.json();
+      let rows=d.data&&d.data.list?d.data.list:[];
+      rows.forEach(row=>{let o=document.createElement('option');
+        let pk=Object.keys(row)[0];let nm=Object.keys(row).find(k=>/name|Name/i.test(k));
+        o.value=row[pk];o.text=(nm?row[nm]:o.value)+'（'+o.value+'）';s.appendChild(o);});
+    }catch(e){console.error(e)}
+  });
+}
+async function go(e){e.preventDefault();
+  for(let fn of REQ){let el=document.getElementById(fn);if(el&&!el.value){alert('请填写');el.focus();return false}}
+  let p={};
+  document.querySelectorAll('#fm [id]').forEach(el=>{
+    if(el.type==='number')p[el.id]=el.value===''?null:parseFloat(el.value);
+    else if(el.tagName==='SELECT'&&el.value==='true')p[el.id]=true;
+    else if(el.tagName==='SELECT'&&el.value==='false')p[el.id]=false;
+    else p[el.id]=el.value||null;
+  });
+  document.querySelectorAll('#fm [id][readonly]').forEach(el=>delete p[el.id]);
+  try{
+    let r=await fetch(API+'/api/kv/'+ALIAS,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+    let d=await r.json();
+    if(d.returnInfo&&d.returnInfo.returnCode==='SUC0000'){
+      document.getElementById('nid').textContent=d.data&&d.data.id||'—';
+      document.getElementById('ok').classList.add('on');
+    }else alert('失败：'+(d.returnInfo?d.returnInfo.errorMsg:JSON.stringify(d)));
+  }catch(err){alert('网络错误：'+err.message)}
+  return false;
+}
+function okRst(){document.getElementById('ok').classList.remove('on');rst()}
+function rst(){document.getElementById('fm').reset()}
+document.addEventListener('DOMContentLoaded',ld);
+</script></body></html>

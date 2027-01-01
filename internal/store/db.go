@@ -190,15 +190,13 @@ func QueryPageKV(table string, page, size int) ([]map[string]any, int64, error) 
 
 // QueryByIDKV 通用按首列（PK）查单条
 func QueryByIDKV(table, id string) (map[string]any, error) {
-	sql := fmt.Sprintf("SELECT * FROM %s", table)
-	rows, err := List(DB, sql)
+	// 用首列（PK）匹配
+	var pkCol string
+	DB.Raw(fmt.Sprintf("SELECT column_name FROM information_schema.columns WHERE table_name='%s' ORDER BY ordinal_position LIMIT 1", table)).Scan(&pkCol)
+	if pkCol == "" { pkCol = "id" }
+	sql := fmt.Sprintf("SELECT * FROM %s WHERE %s=$1 LIMIT 1", table, pkCol)
+	row, err := One(DB, sql, id)
 	if err != nil { return nil, err }
-	for _, m := range rows {
-		for _, v := range m {
-			if fmt.Sprintf("%v", v) == id {
-				return m, nil
-			}
-		}
-	}
-	return nil, fmt.Errorf("记录不存在: %s", id)
+	if row == nil { return nil, fmt.Errorf("记录不存在: %s", id) }
+	return row, nil
 }
