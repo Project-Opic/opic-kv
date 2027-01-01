@@ -77,6 +77,12 @@ var seedResources = []struct {
 	Parent, Name, Code, PermCode, Type, Path, Icon string
 	Sort                                           int
 }{
+	{"", "KV 存储", "menu-kv", "", "DIRECTORY", "", "Database", 5},
+	{"menu-kv", "租户列表", "menu-kv-tenant", "", "MENU", "/kv/tenant", "Team", 5},
+	{"menu-kv", "命名空间", "menu-kv-namespace", "", "MENU", "/kv/namespace", "Folder", 6},
+	{"menu-kv", "生命周期策略", "menu-kv-policy", "", "MENU", "/kv/policy", "Clock", 7},
+	{"menu-kv", "算力通道", "menu-kv-channel", "", "MENU", "/kv/channel", "Cpu", 8},
+	{"menu-kv", "存储池", "menu-kv-pool", "", "MENU", "/kv/pool", "Hdd", 9},
 	{"", "客户管理", "menu-customer", "", "DIRECTORY", "", "Users", 10},
 	{"menu-customer", "客户申请", "menu-customer-apply", "customer:save", "MENU", "/customer/apply", "UserPlus", 11},
 	{"menu-customer", "客户查询", "menu-customer-query", "customer:query", "MENU", "/customer/query", "Search", 12},
@@ -117,6 +123,7 @@ func EnsureSeed() error {
 	if count > 0 {
 		// 存量库补一次租户归属(迁移执行时用户表可能尚空,故在启动种子阶段兜底)
 		ensureDefaultTenantBinding()
+		ensureKVMenus()
 		return ensureFlowDefinitions()
 	}
 	// 角色
@@ -244,4 +251,31 @@ func ensureFlowDefinitions() error {
 		}
 	}
 	return nil
+}
+
+// ensureKVMenus 为存量库补 KV 存储菜单（幂等）
+func ensureKVMenus() {
+	kvMenus := []struct{ parent, name, code, perm, path, icon string; sort int }{
+		{"", "KV 存储", "menu-kv", "", "", "Database", 5},
+		{"menu-kv", "租户列表", "menu-kv-tenant", "", "/kv/tenant", "Team", 5},
+		{"menu-kv", "命名空间", "menu-kv-namespace", "", "/kv/namespace", "Folder", 6},
+		{"menu-kv", "生命周期策略", "menu-kv-policy", "", "/kv/policy", "Clock", 7},
+		{"menu-kv", "算力通道", "menu-kv-channel", "", "/kv/channel", "Cpu", 8},
+		{"menu-kv", "存储池", "menu-kv-pool", "", "/kv/pool", "Hdd", 9},
+	}
+	for _, m := range kvMenus {
+		// 幂等：code 存在则跳过
+		existing, _ := qCount(`SELECT COUNT(*) FROM sys_resource WHERE code = ?`, m.code)
+		if existing > 0 { continue }
+		var parentID any = 0
+		if m.parent != "" {
+			row, err := qOne(`SELECT id FROM sys_resource WHERE code = ?`, m.parent)
+			if err == nil { parentID = row["id"] }
+		}
+		mtype := "DIRECTORY"
+		if m.path != "" { mtype = "MENU" }
+		qExec(`INSERT INTO sys_resource (parent_id, name, code, permission_code, type, path, icon, sort_order, status)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+			parentID, m.name, m.code, m.perm, mtype, m.path, m.icon, m.sort)
+	}
 }

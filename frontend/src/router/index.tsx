@@ -11,6 +11,7 @@ import AdminLayout from '../admin/layout/AdminLayout'
 import Login from '../pages/login'
 import GlassForbidden from '../admin/pages/Forbidden'
 import AdminDashboard from '../admin/pages/Dashboard'
+import { KVTenant, KVNamespace, KVPolicy, KVChannel, KVPool } from '../pages/kv'
 import OperationLogs from '../admin/pages/logs/OperationLogs'
 import LoginLogs from '../admin/pages/logs/LoginLogs'
 import AuditLogs from '../admin/pages/logs/AuditLogs'
@@ -171,6 +172,11 @@ export default function AppRoutes() {
         }
       >
         <Route path="customer/apply" element={<CustomerApply />} />
+        <Route path="kv/tenant" element={<KVTenant />} />
+        <Route path="kv/namespace" element={<KVNamespace />} />
+        <Route path="kv/policy" element={<KVPolicy />} />
+        <Route path="kv/channel" element={<KVChannel />} />
+        <Route path="kv/pool" element={<KVPool />} />
         <Route path="customer/query" element={<CustomerQuery />} />
         <Route path="workbench/todo" element={<Todo />} />
         <Route path="workbench/done" element={<Done />} />
