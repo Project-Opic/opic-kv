@@ -1,0 +1,178 @@
+# M3 规则模型元文件 - m3-rule-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》第三部分 3.3 + 3.6
+model_type: RULE
+version: "1.0"
+domain: "智算底座KV语义存储"
+
+rules:
+  # ══════════════════════════════════════════════════════════
+  # 跨对象规则（R-01 ~ R-10）
+  # ══════════════════════════════════════════════════════════
+  - ruleId: RULE-QUOTA-HIERARCHY
+    name: R-01 命名空间配额不超过租户剩余配额
+    description: 命名空间配额必须小于等于租户剩余可用配额，且租户下所有命名空间配额之和不得超过租户配额
+    category: CROSS_AGGREGATE
+    params:
+      - { name: nsQuota, type: Decimal }
+      - { name: tenantRemaining, type: Decimal }
+      - { name: siblingSum, type: Decimal }
+      - { name: tenantQuota, type: Decimal }
+    expression: "nsQuota <= tenantRemaining and siblingSum <= tenantQuota"
+    violationMessage: 命名空间配额超过租户剩余配额，或租户下命名空间配额之和超过租户配额
+    severity: ERROR
+    appliedAt: [Namespace_Submit]
+
+  - ruleId: RULE-NODE-MIGRATION-COMPLETE
+    name: R-02 节点下线前数据迁移必须完成
+    description: 存储节点下线前，其承载的数据块必须迁移完成
+    category: CROSS_AGGREGATE
+    params:
+      - { name: nodeStatus, type: String }
+      - { name: pendingBlocks, type: Integer }
+    expression: "nodeStatus != 'OFFLINE' or pendingBlocks == 0"
+    violationMessage: 节点下线前必须完成所有数据块迁移
+    severity: ERROR
+    appliedAt: [Node_RequestOffline]
+
+  - ruleId: RULE-CHANNEL-FALLBACK
+    name: R-03 通道不可用时客户端回退并记录回退流量
+    description: 算力通道探测不可用时，客户端必须回退 host bounce，并记录回退流量（照常计费、明细单列）
+    category: CROSS_AGGREGATE
+    params:
+      - { name: channelStatus, type: String }
+      - { name: availableChannels, type: Integer }
+    expression: "channelStatus != 'UNAVAILABLE' or availableChannels > 0 or fallbackEnabled == true"
+    violationMessage: 通道不可用且无可回退路径
+    severity: WARN
+    appliedAt: [Channel_RunProbe]
+
+  - ruleId: RULE-QUOTA-THRESHOLD
+    name: R-04 容量阈值告警与暂停写入
+    description: 命名空间容量达 80% 产生告警；达 95% 暂停新写入（可配置为仅告警）
+    category: CROSS_AGGREGATE
+    params:
+      - { name: usagePercent, type: Decimal }
+      - { name: suspendEnabled, type: Boolean }
+    expression: "usagePercent < 95 or suspendEnabled == false"
+    violationMessage: 命名空间容量已达 95%，暂停新写入
+    severity: WARN
+    appliedAt: [Entry_Write]
+
+  - ruleId: RULE-POOL-NAMESPACE-READONLY
+    name: R-05 存储池停用后其下命名空间只读
+    description: 存储池停用后，其下命名空间不可写，只可读与删除
+    category: CROSS_AGGREGATE
+    params:
+      - { name: poolStatus, type: String }
+      - { name: writeRequest, type: Boolean }
+    expression: "poolStatus != 'DISABLED' or writeRequest == false"
+    violationMessage: 存储池已停用，其下命名空间只读
+    severity: ERROR
+    appliedAt: [Entry_Write]
+
+  - ruleId: RULE-BUFFER-ALIGNMENT
+    name: R-06 KV 写入前缓冲注册校验
+    description: KV 写入前校验缓冲注册有效、长度按 64 KiB 对齐、地址在注册区间内
+    category: CROSS_AGGREGATE
+    params:
+      - { name: bufferStatus, type: String }
+      - { name: bufferLength, type: Integer }
+      - { name: writeAddr, type: String }
+      - { name: writeLen, type: Integer }
+    expression: "bufferStatus == 'REGISTERED' and bufferLength % 65536 == 0 and writeAddr >= bufferAddr and writeAddr + writeLen <= bufferAddr + bufferLength"
+    violationMessage: 缓冲注册无效、长度未对齐或地址超出注册区间
+    severity: ERROR
+    appliedAt: [Entry_Write]
+
+  - ruleId: RULE-TENANT-CASCADE
+    name: R-07 租户停用级联
+    description: 租户停用后，其下命名空间全部停用、客户端实例强制离线
+    category: CROSS_AGGREGATE
+    params:
+      - { name: tenantStatus, type: String }
+      - { name: inFlightRequests, type: Integer }
+    expression: "tenantStatus != 'SUSPENDED' or inFlightRequests == 0"
+    violationMessage: 租户停用前必须等待在途请求完成或超时
+    severity: WARN
+    appliedAt: [Tenant_Suspend]
+
+  - ruleId: RULE-BILL-IMMUTABLE
+    name: R-08 账单发布后不可修改
+    description: 账单发布后不可修改；调整须生成新版本并保留原账单
+    category: CROSS_AGGREGATE
+    params:
+      - { name: billStatus, type: String }
+      - { name: modifyRequest, type: Boolean }
+    expression: "billStatus != 'PUBLISHED' or modifyRequest == false"
+    violationMessage: 账单已发布不可修改，请通过「调整」生成新版本
+    severity: ERROR
+    appliedAt: [Bill_SubmitReview]
+
+  - ruleId: RULE-POLICY-FALLBACK
+    name: R-09 策略停用回退池默认策略
+    description: 生命周期策略停用后，引用它的命名空间回退到存储池默认策略
+    category: CROSS_AGGREGATE
+    params:
+      - { name: policyStatus, type: String }
+      - { name: nsPolicyId, type: String }
+      - { name: poolDefaultPolicyId, type: String }
+    expression: "policyStatus != 'DISABLED' or nsPolicyId != policyId"
+    violationMessage: 策略已停用，引用方须回退到池默认策略
+    severity: WARN
+    appliedAt: [Policy_Disable]
+
+  - ruleId: RULE-BLOCK-REBUILD
+    name: R-10 数据块丢失或降级时触发重建
+    description: 数据块状态为丢失或降级时，触发重建并产生告警
+    category: CROSS_AGGREGATE
+    params:
+      - { name: blockStatus, type: String }
+    expression: "blockStatus not in ['LOST','DEGRADED']"
+    violationMessage: 数据块异常，触发重建
+    severity: CRITICAL
+    appliedAt: [Block_CheckHealth]
+
+  # ══════════════════════════════════════════════════════════
+  # 对象级不变量（INV）映射
+  # ══════════════════════════════════════════════════════════
+  - ruleId: RULE-INV-03-QUOTA-CAP
+    name: INV-03 已用不超过上限
+    expression: "self.usedGB <= self.quotaGB"
+    violationMessage: 已用容量超过配额上限
+    severity: ERROR
+    appliedAt: [Namespace_SaveDraft, Namespace_Submit, Entry_Write]
+
+  - ruleId: RULE-INV-08-SINGLE-VALID
+    name: INV-08 同 Key 同时只有一个有效版本
+    expression: "COUNT(entries where cacheKey=self.cacheKey and status='VALID' and namespaceId=self.namespaceId) <= 1"
+    violationMessage: 同 Key 同时只能有一个有效版本
+    severity: ERROR
+    appliedAt: [Entry_Write]
+
+  - ruleId: RULE-INV-11-RETAIN-TTL
+    name: INV-11 最小保留不超存活时长
+    expression: "self.minRetainSeconds <= self.ttlSeconds"
+    violationMessage: 最小保留时长不能超过存活时长
+    severity: ERROR
+    appliedAt: [Policy_SaveDraft, Policy_Submit]
+
+  - ruleId: RULE-INV-20-PROBE-GATE
+    name: INV-20 探测不可用时不得启用通道
+    expression: "self.probeResult != 'UNAVAILABLE' or self.status != 'ENABLED'"
+    violationMessage: 探测不可用的通道不得启用
+    severity: ERROR
+    appliedAt: [Channel_Enable]
+
+  - ruleId: RULE-INV-22-BUFFER-ALIGN
+    name: INV-22 缓冲长度为 64 KiB 整数倍
+    expression: "self.lengthBytes % 65536 == 0"
+    violationMessage: 长度必须为 64 KiB 的整数倍
+    severity: ERROR
+    appliedAt: [Buffer_Register]
+
+  - ruleId: RULE-INV-25-BILL-SUM
+    name: INV-25 账单明细合计等于总金额
+    expression: "ROUND(SUM(items.itemAmount), 2) == ROUND(self.amount, 2)"
+    violationMessage: 账单明细合计与总金额不一致
+    severity: ERROR
+    appliedAt: [Bill_SubmitReview]

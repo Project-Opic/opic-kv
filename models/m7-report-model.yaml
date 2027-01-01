@@ -1,0 +1,192 @@
+# M7 查询报表模型元文件 - m7-report-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》第五部分（REP-01~07）
+model_type: REPORT
+version: "1.0"
+domain: "智算底座KV语义存储"
+
+reports:
+  # ══════════════════════════════════════════════════════════
+  # REP-01 KV 命中率报表（双口径）
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-01
+    name: KV 命中率报表
+    behaviorRef: Report_HitRate
+    description: 按租户/命名空间/模型标识统计请求命中率与字节命中率，评估以存代算效果
+    dataSource:
+      - aggregate: AGG-PERF-SNAPSHOT-001
+      - aggregate: AGG-KV-NAMESPACE-001
+    filterFields:
+      - { field: collectTime, label: 时间范围, type: DateRange, required: true }
+      - { field: tenantId, label: 租户, type: AggregateRootRef, required: false }
+      - { field: namespaceId, label: 命名空间, type: AggregateRootRef, required: false }
+      - { field: modelTag, label: 模型标识, type: String, required: false }
+    resultFields:
+      - { field: collectDate, label: 统计日期 }
+      - { field: tenantNs, label: 租户/命名空间 }
+      - { field: modelTag, label: 模型标识 }
+      - { field: hitRateReq, label: 请求命中率, formula: "SUM(hitRequests)/SUM(totalRequests)*100" }
+      - { field: hitRateByte, label: 字节命中率, formula: "SUM(hitBytes)/SUM(totalBytes)*100" }
+      - { field: totalRequests, label: 总请求数, formula: "SUM(totalRequests)" }
+      - { field: totalBytesGB, label: 总字节(GB), formula: "SUM(totalBytes)/1073741824" }
+    defaultSort: collectDate ASC
+    paging: 20
+    exportFormat: [EXCEL]
+
+  # ══════════════════════════════════════════════════════════
+  # REP-02 通道性能报表
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-02
+    name: 通道性能报表
+    behaviorRef: Report_ChannelPerf
+    description: 按厂商/路径类型统计读写带宽、P50/P99 时延与失败率
+    dataSource:
+      - aggregate: AGG-PERF-SNAPSHOT-001
+      - aggregate: AGG-COMPUTE-CHANNEL-001
+    filterFields:
+      - { field: collectTime, label: 时间范围, type: DateRange, required: true }
+      - { field: vendor, label: 厂商, type: DictionaryRef, required: false }
+      - { field: pathType, label: 路径类型, type: DictionaryRef, required: false }
+    resultFields:
+      - { field: vendor, label: 厂商 }
+      - { field: cardModel, label: 卡型 }
+      - { field: pathType, label: 路径类型 }
+      - { field: readGBps, label: 读带宽 GB/s, formula: "AVG(readGBps)" }
+      - { field: writeGBps, label: 写带宽 GB/s, formula: "AVG(writeGBps)" }
+      - { field: readLatP50, label: 读时延 P50 ms, formula: "AVG(readLatP50)" }
+      - { field: readLatP99, label: 读时延 P99 ms, formula: "AVG(readLatP99)" }
+      - { field: failRate, label: 失败率, formula: "SUM(failRequests)/SUM(totalRequests)*100" }
+    defaultSort: vendor ASC, pathType ASC
+    paging: 20
+    exportFormat: [EXCEL]
+
+  # ══════════════════════════════════════════════════════════
+  # REP-03 容量与配额余量报表
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-03
+    name: 容量与配额余量报表
+    behaviorRef: Report_CapacityQuota
+    description: 存储池/命名空间两级容量、已用、余量与使用率
+    dataSource:
+      - aggregate: AGG-STORAGE-POOL-001
+      - aggregate: AGG-CAPACITY-QUOTA-001
+      - aggregate: AGG-KV-NAMESPACE-001
+    filterFields:
+      - { field: tenantId, label: 租户, type: AggregateRootRef, required: false }
+      - { field: poolId, label: 存储池, type: AggregateRootRef, required: false }
+    resultFields:
+      - { field: level, label: 层级 }
+      - { field: subjectName, label: 主体名称 }
+      - { field: totalGB, label: 总容量 GB }
+      - { field: usedGB, label: 已用 GB }
+      - { field: remainGB, label: 余量 GB, formula: "totalGB - usedGB" }
+      - { field: usagePercent, label: 使用率, formula: "usedGB/totalGB*100" }
+      - { field: warnPercent, label: 告警阈值 }
+      - { field: isExceeded, label: 是否超限, formula: "usagePercent >= 100" }
+    defaultSort: remainGB ASC
+    paging: 20
+    exportFormat: [EXCEL]
+
+  # ══════════════════════════════════════════════════════════
+  # REP-04 显存直通成功率报表
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-04
+    name: 显存直通成功率报表
+    behaviorRef: Report_DirectSuccess
+    description: 按厂商统计注册成功率、直通率、回退率与失败原因 TOP5
+    dataSource:
+      - aggregate: AGG-COMPUTE-CHANNEL-001
+      - aggregate: AGG-CLIENT-INSTANCE-001
+      - aggregate: AGG-PERF-SNAPSHOT-001
+    filterFields:
+      - { field: collectTime, label: 时间范围, type: DateRange, required: true }
+      - { field: vendor, label: 厂商, type: DictionaryRef, required: false }
+    resultFields:
+      - { field: vendor, label: 厂商 }
+      - { field: cardModel, label: 卡型 }
+      - { field: pathType, label: 路径类型 }
+      - { field: regSuccessRate, label: 注册成功率, formula: "SUM(regSuccess)/SUM(regTotal)*100" }
+      - { field: directRate, label: 直通率, formula: "SUM(directTraffic)/SUM(totalTraffic)*100" }
+      - { field: fallbackRate, label: 回退率, formula: "SUM(fallbackTraffic)/SUM(totalTraffic)*100" }
+      - { field: failTop5, label: 失败原因 TOP5 }
+    defaultSort: vendor ASC
+    paging: 20
+    exportFormat: [EXCEL]
+
+  # ══════════════════════════════════════════════════════════
+  # REP-05 告警统计报表
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-05
+    name: 告警统计报表
+    behaviorRef: Report_AlarmStat
+    description: 按规则/级别统计触发次数、平均/最大处置时长与忽略率
+    dataSource:
+      - aggregate: AGG-ALARM-EVENT-001
+      - aggregate: AGG-ALARM-RULE-001
+    filterFields:
+      - { field: triggerTime, label: 时间范围, type: DateRange, required: true }
+      - { field: level, label: 级别, type: DictionaryRef, required: false }
+      - { field: status, label: 处置状态, type: DictionaryRef, required: false }
+    resultFields:
+      - { field: ruleName, label: 规则名称 }
+      - { field: level, label: 级别 }
+      - { field: triggerCount, label: 触发次数, formula: "COUNT(*)" }
+      - { field: avgHandleHours, label: 平均处置时长(h), formula: "AVG(handleTime - triggerTime)/3600" }
+      - { field: maxHandleHours, label: 最大处置时长(h), formula: "MAX(handleTime - triggerTime)/3600" }
+      - { field: openCount, label: 未关闭数, formula: "COUNT(*) WHERE status != 'CLOSED'" }
+      - { field: ignoreRate, label: 忽略率, formula: "COUNT(*) WHERE status='IGNORED'/COUNT(*)*100" }
+    defaultSort: level DESC
+    paging: 20
+    exportFormat: [EXCEL]
+
+  # ══════════════════════════════════════════════════════════
+  # REP-06 用量账单报表
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-06
+    name: 用量账单报表
+    behaviorRef: Report_UsageBill
+    description: 按租户/账期统计容量用量、直通/回退流量与金额
+    dataSource:
+      - aggregate: AGG-USAGE-RECORD-001
+      - aggregate: AGG-BILL-001
+    filterFields:
+      - { field: periodYm, label: 账期, type: String, required: true }
+      - { field: tenantId, label: 租户, type: AggregateRootRef, required: false }
+      - { field: status, label: 账单状态, type: DictionaryRef, required: false }
+    resultFields:
+      - { field: tenantName, label: 租户名称 }
+      - { field: periodYm, label: 账期 }
+      - { field: capacityGBHour, label: 容量用量 GB·h, formula: "SUM(capacityGBHour)" }
+      - { field: directTrafficGB, label: 直通流量 GB, formula: "SUM(directTrafficGB)" }
+      - { field: fallbackTrafficGB, label: 回退流量 GB, formula: "SUM(fallbackTrafficGB)" }
+      - { field: capacityAmount, label: 容量金额, formula: "SUM(items WHERE itemType='CAPACITY')" }
+      - { field: trafficAmount, label: 流量金额, formula: "SUM(items WHERE itemType IN ('DIRECT_TRAFFIC','FALLBACK_TRAFFIC'))" }
+      - { field: totalAmount, label: 总金额, formula: "SUM(bill.amount)" }
+    defaultSort: tenantName ASC
+    paging: 20
+    exportFormat: [EXCEL]
+
+  # ══════════════════════════════════════════════════════════
+  # REP-07 多租户成本分摊报表
+  # ══════════════════════════════════════════════════════════
+  - reportId: REP-07
+    name: 多租户成本分摊报表
+    behaviorRef: Report_CostAllocation
+    description: 按存储池成本 × 租户容量占比分摊，支持内部结算
+    dataSource:
+      - aggregate: AGG-BILL-001
+      - aggregate: AGG-BILL-001.BillItem
+      - aggregate: AGG-STORAGE-POOL-001
+    filterFields:
+      - { field: periodYm, label: 账期, type: String, required: true }
+      - { field: poolId, label: 存储池, type: AggregateRootRef, required: false }
+      - { field: tenantId, label: 租户, type: AggregateRootRef, required: false }
+    resultFields:
+      - { field: poolName, label: 存储池 }
+      - { field: tenantName, label: 租户 }
+      - { field: nsName, label: 命名空间 }
+      - { field: capacityShare, label: 容量占比, formula: "tenantCapacity/poolTotalCapacity*100" }
+      - { field: allocatedAmount, label: 分摊金额, formula: "poolCost * capacityShare/100" }
+      - { field: directTrafficShare, label: 直通流量占比, formula: "tenantDirectTraffic/poolTotalDirectTraffic*100" }
+    defaultSort: poolName ASC, tenantName ASC
+    paging: 20
+    exportFormat: [EXCEL]

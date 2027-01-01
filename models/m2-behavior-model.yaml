@@ -1,33 +1,1107 @@
-# M2 行为模型 - 客户示例域
+# M2 行为模型元文件 - m2-behavior-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》第三部分 3.1~3.2 + 3.6
 model_type: BEHAVIOR
 version: "1.0"
-domain: "客户管理"
+domain: "智算底座KV语义存储"
 
 behaviors:
-  - id: Customer_SaveAsDraft
-    name: 客户申请暂存
+  # ══════════════════════════════════════════════════════════
+  # 租户（FUNC-17）
+  # ══════════════════════════════════════════════════════════
+  - id: Tenant_SaveDraft
+    name: 保存租户草稿
+    ownerEntity: AGG-TENANT-001
     behaviorType: COMMAND
-    targetAggregate: AGG-CUSTOMER-001
-    description: 保存客户申请为草稿
-  - id: Customer_Submit
-    name: 客户申请提交
+    triggerType: USER_ACTION
+    preconditions:
+      - "租户名称已填写且唯一"
+    postconditions:
+      - field: tenant.status
+        setValue: "PENDING"
+    appliedRules: []
+    requiredPermissions: [PERM-TENANT-CREATE]
+    syncTriggers: []
+
+  - id: Tenant_Submit
+    name: 提交租户开通
+    ownerEntity: AGG-TENANT-001
     behaviorType: COMMAND
-    targetAggregate: AGG-CUSTOMER-001
-    description: 提交客户申请并启动客户审批流
+    triggerType: USER_ACTION
+    preconditions:
+      - "tenant.status == 'PENDING'"
+    postconditions:
+      - field: tenant.status
+        setValue: "PENDING"
+    appliedRules: []
+    requiredPermissions: [PERM-TENANT-CREATE]
+    syncTriggers: []
+
+  - id: Tenant_Suspend
+    name: 停用租户
+    ownerEntity: AGG-TENANT-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "tenant.status == 'ACTIVE'"
+      - "在途请求为 0 或已超时"
+    postconditions:
+      - field: tenant.status
+        setValue: "SUSPENDED"
+    appliedRules: [RULE-TENANT-CASCADE]
+    requiredPermissions: [PERM-TENANT-SUSPEND]
     syncTriggers:
-      - flowRef: FLOW-CUSTOMER-APPROVAL
-  - id: Customer_QueryList
-    name: 客户查询
+      - targetAggregate: AGG-KV-NAMESPACE-001
+        triggerBehavior: Namespace_CascadeSuspend
+        condition: "tenant.status == 'SUSPENDED'"
+      - targetAggregate: AGG-CLIENT-INSTANCE-001
+        triggerBehavior: Client_CascadeOffline
+        condition: "tenant.status == 'SUSPENDED'"
+
+  - id: Tenant_Enable
+    name: 启用租户
+    ownerEntity: AGG-TENANT-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "tenant.status == 'SUSPENDED'"
+    postconditions:
+      - field: tenant.status
+        setValue: "ACTIVE"
+    appliedRules: []
+    requiredPermissions: [PERM-TENANT-SUSPEND]
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # KV 命名空间（FUNC-01）
+  # ══════════════════════════════════════════════════════════
+  - id: Namespace_SaveDraft
+    name: 保存命名空间草稿
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "命名空间名称已填写"
+      - "所属租户、存储池已选择"
+    postconditions:
+      - field: namespace.status
+        setValue: "DRAFT"
+    appliedRules: []
+    requiredPermissions: [PERM-NAMESPACE-CREATE]
+    syncTriggers: []
+
+  - id: Namespace_Submit
+    name: 提交命名空间开通
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "namespace.status == 'DRAFT'"
+    postconditions:
+      - field: namespace.status
+        setValue: "ACTIVE"
+    appliedRules: [RULE-QUOTA-HIERARCHY, RULE-INV-03-QUOTA-CAP]
+    requiredPermissions: [PERM-NAMESPACE-CREATE]
+    syncTriggers: []
+
+  - id: Namespace_Suspend
+    name: 停用命名空间
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "namespace.status == 'ACTIVE'"
+    postconditions:
+      - field: namespace.status
+        setValue: "SUSPENDED"
+    appliedRules: []
+    requiredPermissions: [PERM-NAMESPACE-MAINTAIN]
+    syncTriggers: []
+
+  - id: Namespace_CascadeSuspend
+    name: 级联停用命名空间（由租户停用触发）
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "tenant.status == 'SUSPENDED'"
+    postconditions:
+      - field: namespace.status
+        setValue: "SUSPENDED"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Namespace_Enable
+    name: 启用命名空间
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "namespace.status == 'SUSPENDED'"
+    postconditions:
+      - field: namespace.status
+        setValue: "ACTIVE"
+    appliedRules: []
+    requiredPermissions: [PERM-NAMESPACE-MAINTAIN]
+    syncTriggers: []
+
+  - id: Namespace_RequestDelete
+    name: 申请删除命名空间
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "namespace.status in ['ACTIVE','SUSPENDED']"
+    postconditions:
+      - field: namespace.status
+        setValue: "PENDING_DELETE"
+    appliedRules: []
+    requiredPermissions: [PERM-NAMESPACE-MAINTAIN]
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # 生命周期策略（FUNC-05）
+  # ══════════════════════════════════════════════════════════
+  - id: Policy_SaveDraft
+    name: 保存生命周期策略
+    ownerEntity: AGG-LIFECYCLE-POLICY-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "策略名称已填写且唯一"
+    postconditions: []
+    appliedRules: [RULE-INV-11-RETAIN-TTL]
+    requiredPermissions: [PERM-POLICY-MAINTAIN]
+    syncTriggers: []
+
+  - id: Policy_Submit
+    name: 提交生命周期策略
+    ownerEntity: AGG-LIFECYCLE-POLICY-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions: []
+    postconditions:
+      - field: policy.enabled
+        setValue: "true"
+    appliedRules: [RULE-INV-11-RETAIN-TTL]
+    requiredPermissions: [PERM-POLICY-MAINTAIN]
+    syncTriggers: []
+
+  - id: Policy_Disable
+    name: 停用生命周期策略
+    ownerEntity: AGG-LIFECYCLE-POLICY-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "policy.enabled == true"
+    postconditions:
+      - field: policy.enabled
+        setValue: "false"
+    appliedRules: [RULE-POLICY-FALLBACK]
+    requiredPermissions: [PERM-POLICY-MAINTAIN]
+    syncTriggers:
+      - targetAggregate: AGG-KV-NAMESPACE-001
+        triggerBehavior: Namespace_FallbackToPoolDefault
+        condition: "namespace.policyId == policy.policyId"
+
+  # ══════════════════════════════════════════════════════════
+  # 容量配额（FUNC-06）
+  # ══════════════════════════════════════════════════════════
+  - id: Quota_ApplyExpand
+    name: 申请配额扩容
+    ownerEntity: AGG-CAPACITY-QUOTA-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "quota.status == 'ACTIVE'"
+    postconditions: []
+    appliedRules: [RULE-QUOTA-HIERARCHY]
+    requiredPermissions: [PERM-QUOTA-APPLY]
+    syncTriggers: []
+
+  - id: Quota_ApproveExpand
+    name: 审批配额扩容
+    ownerEntity: AGG-CAPACITY-QUOTA-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "approval.result == 'APPROVE'"
+    postconditions:
+      - field: quota.status
+        setValue: "FROZEN"
+    appliedRules: []
+    requiredPermissions: [PERM-QUOTA-APPROVE]
+    syncTriggers:
+      - targetAggregate: AGG-CAPACITY-QUOTA-001
+        triggerBehavior: Quota_ActivateNew
+        condition: "approval.result == 'APPROVE'"
+
+  # ══════════════════════════════════════════════════════════
+  # 存储集群/节点/池（FUNC-07/08/09）
+  # ══════════════════════════════════════════════════════════
+  - id: Cluster_Add
+    name: 新增存储集群
+    ownerEntity: AGG-STORAGE-CLUSTER-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "集群名称、管理端点已填写"
+    postconditions: []
+    appliedRules: []
+    requiredPermissions: [PERM-CLUSTER-MAINTAIN]
+    syncTriggers: []
+
+  - id: Cluster_Probe
+    name: 探活存储集群
+    ownerEntity: AGG-STORAGE-CLUSTER-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions: []
+    postconditions:
+      - field: cluster.lastProbeTime
+        setValue: "now()"
+    appliedRules: []
+    requiredPermissions: [PERM-CLUSTER-MAINTAIN]
+    syncTriggers: []
+
+  - id: Node_Register
+    name: 登记存储节点
+    ownerEntity: AGG-STORAGE-NODE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "节点名称、管理 IP 已填写"
+    postconditions:
+      - field: node.status
+        setValue: "PENDING"
+    appliedRules: []
+    requiredPermissions: [PERM-NODE-MAINTAIN]
+    syncTriggers: []
+
+  - id: Node_Online
+    name: 存储节点上线
+    ownerEntity: AGG-STORAGE-NODE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "node.status == 'PENDING'"
+      - "探活通过"
+    postconditions:
+      - field: node.status
+        setValue: "ONLINE"
+    appliedRules: []
+    requiredPermissions: [PERM-NODE-MAINTAIN]
+    syncTriggers:
+      - targetAggregate: AGG-STORAGE-POOL-001
+        triggerBehavior: Pool_RecalcCapacity
+        condition: "node.poolId is not None"
+
+  - id: Node_RequestOffline
+    name: 申请存储节点下线
+    ownerEntity: AGG-STORAGE-NODE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "node.status == 'ONLINE'"
+    postconditions: []
+    appliedRules: [RULE-NODE-MIGRATION-COMPLETE]
+    requiredPermissions: [PERM-NODE-MAINTAIN]
+    syncTriggers: []
+
+  - id: Node_ConfirmOffline
+    name: 确认节点下线（第二节点）
+    ownerEntity: AGG-STORAGE-NODE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "审批已通过"
+    postconditions:
+      - field: node.status
+        setValue: "DRAINING"
+    appliedRules: []
+    requiredPermissions: [PERM-NODE-MAINTAIN]
+    syncTriggers:
+      - targetAggregate: AGG-VALUE-BLOCK-001
+        triggerBehavior: Block_MigrateFromNode
+        condition: "node.status == 'DRAINING'"
+
+  - id: Pool_Add
+    name: 新增存储池
+    ownerEntity: AGG-STORAGE-POOL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "池名称、EC 参数已填写"
+    postconditions:
+      - field: pool.status
+        setValue: "ACTIVE"
+    appliedRules: []
+    requiredPermissions: [PERM-POOL-MAINTAIN]
+    syncTriggers: []
+
+  - id: Pool_Disable
+    name: 停用存储池
+    ownerEntity: AGG-STORAGE-POOL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "pool.status == 'ACTIVE'"
+      - "其下无启用命名空间"
+    postconditions:
+      - field: pool.status
+        setValue: "DISABLED"
+    appliedRules: []
+    requiredPermissions: [PERM-POOL-MAINTAIN]
+    syncTriggers:
+      - targetAggregate: AGG-KV-NAMESPACE-001
+        triggerBehavior: Namespace_CascadeReadonly
+        condition: "namespace.poolId == pool.poolId"
+
+  # ══════════════════════════════════════════════════════════
+  # 算力通道（FUNC-10/11）
+  # ══════════════════════════════════════════════════════════
+  - id: Channel_Add
+    name: 新增算力通道
+    ownerEntity: AGG-COMPUTE-CHANNEL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "厂商、卡型、路径类型已填写"
+    postconditions:
+      - field: channel.probeResult
+        setValue: "UNPROBED"
+    appliedRules: []
+    requiredPermissions: [PERM-CHANNEL-MAINTAIN]
+    syncTriggers: []
+
+  - id: Channel_RunProbe
+    name: 执行通道能力探测
+    ownerEntity: AGG-COMPUTE-CHANNEL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "channel.status != 'ENABLED' or 有权限"
+    postconditions:
+      - field: channel.probeTime
+        setValue: "now()"
+    appliedRules: [RULE-CHANNEL-FALLBACK]
+    requiredPermissions: [PERM-CHANNEL-PROBE]
+    syncTriggers:
+      - targetAggregate: AGG-CLIENT-INSTANCE-001
+        triggerBehavior: Client_SwitchToFallback
+        condition: "channel.probeResult == 'UNAVAILABLE'"
+
+  - id: Channel_Enable
+    name: 启用算力通道
+    ownerEntity: AGG-COMPUTE-CHANNEL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "channel.probeResult != 'UNAVAILABLE'"
+    postconditions:
+      - field: channel.status
+        setValue: "ENABLED"
+    appliedRules: [RULE-INV-20-PROBE-GATE]
+    requiredPermissions: [PERM-CHANNEL-MAINTAIN]
+    syncTriggers: []
+
+  - id: Channel_Disable
+    name: 停用算力通道
+    ownerEntity: AGG-COMPUTE-CHANNEL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "channel.status == 'ENABLED'"
+      - "无在线实例引用"
+    postconditions:
+      - field: channel.status
+        setValue: "DISABLED"
+    appliedRules: []
+    requiredPermissions: [PERM-CHANNEL-MAINTAIN]
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # 客户端实例（FUNC-12）
+  # ══════════════════════════════════════════════════════════
+  - id: Client_Register
+    name: 注册客户端实例
+    ownerEntity: AGG-CLIENT-INSTANCE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "所属租户、算力通道已选择"
+    postconditions:
+      - field: client.status
+        setValue: "ONLINE"
+    appliedRules: []
+    requiredPermissions: [PERM-CLIENT-MAINTAIN]
+    syncTriggers: []
+
+  - id: Client_Heartbeat
+    name: 客户端心跳
+    ownerEntity: AGG-CLIENT-INSTANCE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions: []
+    postconditions:
+      - field: client.lastHeartbeat
+        setValue: "now()"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Client_Deregister
+    name: 注销客户端实例
+    ownerEntity: AGG-CLIENT-INSTANCE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "client.status != 'DEREGISTERED'"
+    postconditions:
+      - field: client.status
+        setValue: "DEREGISTERED"
+    appliedRules: []
+    requiredPermissions: [PERM-CLIENT-MAINTAIN]
+    syncTriggers:
+      - targetAggregate: AGG-REGISTERED-BUFFER-001
+        triggerBehavior: Buffer_CascadeUnregister
+        condition: "buffer.clientId == client.clientId"
+
+  - id: Client_CascadeOffline
+    name: 级联离线客户端（由租户停用触发）
+    ownerEntity: AGG-CLIENT-INSTANCE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "tenant.status == 'SUSPENDED'"
+    postconditions:
+      - field: client.status
+        setValue: "OFFLINE"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Client_SwitchToFallback
+    name: 通道不可用时切换回退
+    ownerEntity: AGG-CLIENT-INSTANCE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "channel.probeResult == 'UNAVAILABLE'"
+    postconditions: []
+    appliedRules: [RULE-CHANNEL-FALLBACK]
+    requiredPermissions: []
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # 显存缓冲注册（FUNC-13）
+  # ══════════════════════════════════════════════════════════
+  - id: Buffer_Register
+    name: 注册显存缓冲
+    ownerEntity: AGG-REGISTERED-BUFFER-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "所属实例有效"
+      - "设备地址、RDMA 地址、长度已填写"
+    postconditions:
+      - field: buffer.status
+        setValue: "REGISTERED"
+    appliedRules: [RULE-INV-22-BUFFER-ALIGN]
+    requiredPermissions: [PERM-BUFFER-MAINTAIN]
+    syncTriggers: []
+
+  - id: Buffer_Unregister
+    name: 注销显存缓冲
+    ownerEntity: AGG-REGISTERED-BUFFER-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "无在途 IO 引用该缓冲"
+    postconditions:
+      - field: buffer.status
+        setValue: "UNREGISTERED"
+    appliedRules: []
+    requiredPermissions: [PERM-BUFFER-MAINTAIN]
+    syncTriggers: []
+
+  - id: Buffer_CascadeUnregister
+    name: 级联注销缓冲（由客户端注销触发）
+    ownerEntity: AGG-REGISTERED-BUFFER-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "client.status == 'DEREGISTERED'"
+    postconditions:
+      - field: buffer.status
+        setValue: "UNREGISTERED"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # 告警规则/事件（FUNC-15/16）
+  # ══════════════════════════════════════════════════════════
+  - id: AlarmRule_Add
+    name: 新增告警规则
+    ownerEntity: AGG-ALARM-RULE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "规则名称、监控指标、阈值已填写"
+    postconditions:
+      - field: rule.enabled
+        setValue: "true"
+    appliedRules: []
+    requiredPermissions: [PERM-ALARM-MAINTAIN]
+    syncTriggers: []
+
+  - id: AlarmRule_Disable
+    name: 停用告警规则
+    ownerEntity: AGG-ALARM-RULE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "rule.enabled == true"
+    postconditions:
+      - field: rule.enabled
+        setValue: "false"
+    appliedRules: []
+    requiredPermissions: [PERM-ALARM-MAINTAIN]
+    syncTriggers: []
+
+  - id: Alarm_Acknowledge
+    name: 认领告警
+    ownerEntity: AGG-ALARM-EVENT-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "event.status == 'OPEN'"
+    postconditions:
+      - field: event.status
+        setValue: "ACKNOWLEDGED"
+    appliedRules: []
+    requiredPermissions: [PERM-ALARM-HANDLE]
+    syncTriggers: []
+
+  - id: Alarm_Close
+    name: 关闭告警
+    ownerEntity: AGG-ALARM-EVENT-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "event.status in ['OPEN','ACKNOWLEDGED']"
+    postconditions:
+      - field: event.status
+        setValue: "CLOSED"
+    appliedRules: []
+    requiredPermissions: [PERM-ALARM-HANDLE]
+    syncTriggers: []
+
+  - id: Alarm_Ignore
+    name: 忽略告警
+    ownerEntity: AGG-ALARM-EVENT-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "event.status in ['OPEN','ACKNOWLEDGED']"
+    postconditions:
+      - field: event.status
+        setValue: "IGNORED"
+    appliedRules: []
+    requiredPermissions: [PERM-ALARM-HANDLE]
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # 计费（FUNC-18/20）
+  # ══════════════════════════════════════════════════════════
+  - id: BillingRule_Add
+    name: 新增计费规则
+    ownerEntity: AGG-BILLING-RULE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "规则名称、适用租户、单价已填写"
+    postconditions:
+      - field: rule.status
+        setValue: "ACTIVE"
+    appliedRules: []
+    requiredPermissions: [PERM-BILLING-MAINTAIN]
+    syncTriggers: []
+
+  - id: BillingRule_Disable
+    name: 停用计费规则
+    ownerEntity: AGG-BILLING-RULE-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "无未发布账单引用该规则"
+    postconditions:
+      - field: rule.status
+        setValue: "DISABLED"
+    appliedRules: []
+    requiredPermissions: [PERM-BILLING-MAINTAIN]
+    syncTriggers: []
+
+  - id: Bill_Generate
+    name: 生成账单
+    ownerEntity: AGG-BILL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "账期已结束"
+      - "用量记录已归集"
+    postconditions:
+      - field: bill.status
+        setValue: "DRAFT"
+    appliedRules: []
+    requiredPermissions: [PERM-BILLING-GENERATE]
+    syncTriggers: []
+
+  - id: Bill_SubmitReview
+    name: 提交账单审核
+    ownerEntity: AGG-BILL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "bill.status == 'DRAFT'"
+    postconditions:
+      - field: bill.status
+        setValue: "PENDING_REVIEW"
+    appliedRules: [RULE-INV-25-BILL-SUM, RULE-BILL-IMMUTABLE]
+    requiredPermissions: [PERM-BILLING-GENERATE]
+    syncTriggers: []
+
+  - id: Bill_Adjust
+    name: 调整账单
+    ownerEntity: AGG-BILL-001
+    behaviorType: COMMAND
+    triggerType: USER_ACTION
+    preconditions:
+      - "bill.status == 'PUBLISHED'"
+    postconditions:
+      - field: bill.status
+        setValue: "ADJUSTED"
+    appliedRules: [RULE-BILL-IMMUTABLE]
+    requiredPermissions: [PERM-BILLING-GENERATE]
+    syncTriggers:
+      - targetAggregate: AGG-BILL-001
+        triggerBehavior: Bill_GenerateNewVersion
+        condition: "bill.status == 'ADJUSTED'"
+
+  # ══════════════════════════════════════════════════════════
+  # 系统自动行为（B-AUTO-01 ~ B-AUTO-07）
+  # ══════════════════════════════════════════════════════════
+  - id: Auto_RecycleExpired
+    name: 过期回收
+    ownerEntity: AGG-KV-ENTRY-001
+    behaviorType: COMMAND
+    triggerType: TIMER
+    preconditions:
+      - "entry.status == 'PENDING_RECYCLE'"
+      - "保留窗口已届满"
+    postconditions:
+      - field: entry.status
+        setValue: "RECYCLED"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers:
+      - targetAggregate: AGG-VALUE-BLOCK-001
+        triggerBehavior: Block_CascadeDelete
+        condition: "entry.status == 'RECYCLED'"
+      - targetAggregate: AGG-KV-NAMESPACE-001
+        triggerBehavior: Namespace_RecalcUsage
+        condition: "entry.status == 'RECYCLED'"
+
+  - id: Auto_RecalcCapacity
+    name: 容量汇总
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions: []
+    postconditions: []
+    appliedRules: [RULE-INV-03-QUOTA-CAP, RULE-QUOTA-THRESHOLD]
+    requiredPermissions: []
+    syncTriggers:
+      - targetAggregate: AGG-CAPACITY-QUOTA-001
+        triggerBehavior: Quota_RecalcUsage
+        condition: "namespace.usedGB changed"
+
+  - id: Auto_HeartbeatTimeout
+    name: 心跳超时置离线
+    ownerEntity: AGG-CLIENT-INSTANCE-001
+    behaviorType: COMMAND
+    triggerType: TIMER
+    preconditions:
+      - "now() - client.lastHeartbeat > timeout"
+    postconditions:
+      - field: client.status
+        setValue: "OFFLINE"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Auto_CollectMetrics
+    name: 指标采集
+    ownerEntity: AGG-PERF-SNAPSHOT-001
+    behaviorType: COMMAND
+    triggerType: TIMER
+    preconditions: []
+    postconditions: []
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Auto_TriggerAlarm
+    name: 告警触发
+    ownerEntity: AGG-ALARM-EVENT-001
+    behaviorType: COMMAND
+    triggerType: TIMER
+    preconditions:
+      - "规则条件持续满足"
+      - "同一规则同一对象未关闭不重复生成"
+    postconditions: []
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Auto_AggregateUsage
+    name: 用量归集
+    ownerEntity: AGG-USAGE-RECORD-001
+    behaviorType: COMMAND
+    triggerType: TIMER
+    preconditions:
+      - "账期已结束"
+    postconditions: []
+    appliedRules: [RULE-CHANNEL-FALLBACK]
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Auto_MigrateNode
+    name: 节点数据迁移
+    ownerEntity: AGG-VALUE-BLOCK-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "node.status == 'DRAINING'"
+    postconditions:
+      - field: block.nodeId
+        setValue: "targetNodeId"
+    appliedRules: [RULE-NODE-MIGRATION-COMPLETE]
+    requiredPermissions: []
+    syncTriggers:
+      - targetAggregate: AGG-STORAGE-NODE-001
+        triggerBehavior: Node_CompleteOffline
+        condition: "all blocks migrated"
+
+  # ══════════════════════════════════════════════════════════
+  # KV 数据操作（FUNC-02/03/04，客户端 API）
+  # ══════════════════════════════════════════════════════════
+  - id: Entry_Write
+    name: KV 条目写入
+    ownerEntity: AGG-KV-ENTRY-001
+    behaviorType: COMMAND
+    triggerType: API_CALL
+    preconditions:
+      - "namespace.status == 'ACTIVE'"
+      - "缓冲注册有效且地址在区间内"
+    postconditions:
+      - field: entry.status
+        setValue: "VALID"
+    appliedRules: [RULE-INV-03-QUOTA-CAP, RULE-INV-08-SINGLE-VALID, RULE-BUFFER-ALIGNMENT, RULE-QUOTA-THRESHOLD]
+    requiredPermissions: []
+    syncTriggers:
+      - targetAggregate: AGG-KV-NAMESPACE-001
+        triggerBehavior: Auto_RecalcCapacity
+        condition: "entry.status == 'VALID'"
+
+  # ══════════════════════════════════════════════════════════
+  # 联动目标行为（由 syncTriggers 触发，不在 MU 出现）
+  # ══════════════════════════════════════════════════════════
+  - id: Namespace_FallbackToPoolDefault
+    name: 命名空间回退到池默认策略
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "policy.status == 'DISABLED'"
+    postconditions:
+      - field: namespace.policyId
+        setValue: "pool.defaultPolicyId"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Quota_ActivateNew
+    name: 新配额生效
+    ownerEntity: AGG-CAPACITY-QUOTA-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "approval.result == 'APPROVE'"
+    postconditions:
+      - field: quota.status
+        setValue: "ACTIVE"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Pool_RecalcCapacity
+    name: 重算存储池容量
+    ownerEntity: AGG-STORAGE-POOL-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions: []
+    postconditions: []
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Block_MigrateFromNode
+    name: 数据块从节点迁出
+    ownerEntity: AGG-VALUE-BLOCK-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "node.status == 'DRAINING'"
+    postconditions:
+      - field: block.nodeId
+        setValue: "targetNodeId"
+    appliedRules: [RULE-NODE-MIGRATION-COMPLETE]
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Namespace_CascadeReadonly
+    name: 池停用级联命名空间只读
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "pool.status == 'DISABLED'"
+    postconditions: []
+    appliedRules: [RULE-POOL-NAMESPACE-READONLY]
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Bill_GenerateNewVersion
+    name: 生成账单新版本
+    ownerEntity: AGG-BILL-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "bill.status == 'ADJUSTED'"
+    postconditions:
+      - field: bill.status
+        setValue: "DRAFT"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Block_CascadeDelete
+    name: 级联删除数据块
+    ownerEntity: AGG-VALUE-BLOCK-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "entry.status == 'RECYCLED'"
+    postconditions:
+      - field: block.status
+        setValue: "DELETED"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Namespace_RecalcUsage
+    name: 重算命名空间用量
+    ownerEntity: AGG-KV-NAMESPACE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions: []
+    postconditions: []
+    appliedRules: [RULE-INV-03-QUOTA-CAP]
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Quota_RecalcUsage
+    name: 重算配额用量
+    ownerEntity: AGG-CAPACITY-QUOTA-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions: []
+    postconditions: []
+    appliedRules: [RULE-QUOTA-THRESHOLD]
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Node_CompleteOffline
+    name: 节点完成下线
+    ownerEntity: AGG-STORAGE-NODE-001
+    behaviorType: COMMAND
+    triggerType: SYNC_TRIGGER
+    preconditions:
+      - "所有数据块已迁出"
+    postconditions:
+      - field: node.status
+        setValue: "OFFLINE"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Entry_Read
+    name: KV 条目读取
+    ownerEntity: AGG-KV-ENTRY-001
+    behaviorType: COMMAND
+    triggerType: API_CALL
+    preconditions:
+      - "entry.status == 'VALID'"
+    postconditions:
+      - field: entry.hitCount
+        setValue: "hitCount + 1"
+      - field: entry.lastHitTime
+        setValue: "now()"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers: []
+
+  - id: Entry_Delete
+    name: KV 条目删除
+    ownerEntity: AGG-KV-ENTRY-001
+    behaviorType: COMMAND
+    triggerType: API_CALL
+    preconditions:
+      - "entry.status in ['VALID','PENDING_RECYCLE']"
+    postconditions:
+      - field: entry.status
+        setValue: "RECYCLED"
+    appliedRules: []
+    requiredPermissions: []
+    syncTriggers:
+      - targetAggregate: AGG-VALUE-BLOCK-001
+        triggerBehavior: Block_CascadeDelete
+        condition: "entry.status == 'RECYCLED'"
+      - targetAggregate: AGG-KV-NAMESPACE-001
+        triggerBehavior: Auto_RecalcCapacity
+        condition: "entry.status == 'RECYCLED'"
+
+  # ══════════════════════════════════════════════════════════
+  # 查询行为（FUNC-22~27，QUERY 类型）
+  # ══════════════════════════════════════════════════════════
+  - id: Query_NamespaceList
+    name: 命名空间查询
+    ownerEntity: AGG-KV-NAMESPACE-001
     behaviorType: QUERY
-    targetAggregate: AGG-CUSTOMER-001
-    description: 按条件查询客户列表
-  - id: Customer_ApproveManager
-    name: 客户经理审批
-    behaviorType: COMMAND
-    targetAggregate: AGG-CUSTOMER-001
-    description: 客户经理审批节点
-  - id: Customer_ApproveGM
-    name: 部门总经理审批
-    behaviorType: COMMAND
-    targetAggregate: AGG-CUSTOMER-001
-    description: 部门总经理审批节点
+    triggerType: USER_ACTION
+    queryReportRef: null
+    requiredPermissions: [PERM-NAMESPACE-QUERY]
+    syncTriggers: []
+
+  - id: Query_EntryList
+    name: KV 条目查询
+    ownerEntity: AGG-KV-ENTRY-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: null
+    requiredPermissions: [PERM-ENTRY-QUERY]
+    syncTriggers: []
+
+  - id: Query_NodeList
+    name: 存储节点查询
+    ownerEntity: AGG-STORAGE-NODE-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: null
+    requiredPermissions: [PERM-NODE-QUERY]
+    syncTriggers: []
+
+  - id: Query_AlarmList
+    name: 告警事件查询
+    ownerEntity: AGG-ALARM-EVENT-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: null
+    requiredPermissions: [PERM-ALARM-QUERY]
+    syncTriggers: []
+
+  - id: Query_AuditLog
+    name: 审计日志查询
+    ownerEntity: AGG-AUDIT-RECORD-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: null
+    requiredPermissions: [PERM-AUDIT-QUERY]
+    syncTriggers: []
+
+  - id: Query_BillList
+    name: 账单查询
+    ownerEntity: AGG-BILL-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: null
+    requiredPermissions: [PERM-BILL-QUERY]
+    syncTriggers: []
+
+  # ══════════════════════════════════════════════════════════
+  # 报表行为（FUNC-28~34，与 M7 的 REP-01~07 一一对应）
+  # ══════════════════════════════════════════════════════════
+  - id: Report_HitRate
+    name: 命中率报表
+    ownerEntity: AGG-PERF-SNAPSHOT-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-01
+    requiredPermissions: [PERM-REPORT-HITRATE]
+    syncTriggers: []
+
+  - id: Report_ChannelPerf
+    name: 通道性能报表
+    ownerEntity: AGG-PERF-SNAPSHOT-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-02
+    requiredPermissions: [PERM-REPORT-CHANNEL]
+    syncTriggers: []
+
+  - id: Report_CapacityQuota
+    name: 容量与配额余量报表
+    ownerEntity: AGG-STORAGE-POOL-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-03
+    requiredPermissions: [PERM-REPORT-CAPACITY]
+    syncTriggers: []
+
+  - id: Report_DirectSuccess
+    name: 显存直通成功率报表
+    ownerEntity: AGG-COMPUTE-CHANNEL-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-04
+    requiredPermissions: [PERM-REPORT-DIRECT]
+    syncTriggers: []
+
+  - id: Report_AlarmStat
+    name: 告警统计报表
+    ownerEntity: AGG-ALARM-EVENT-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-05
+    requiredPermissions: [PERM-REPORT-ALARM]
+    syncTriggers: []
+
+  - id: Report_UsageBill
+    name: 用量账单报表
+    ownerEntity: AGG-USAGE-RECORD-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-06
+    requiredPermissions: [PERM-REPORT-USAGE]
+    syncTriggers: []
+
+  - id: Report_CostAllocation
+    name: 多租户成本分摊报表
+    ownerEntity: AGG-BILL-001
+    behaviorType: QUERY
+    triggerType: USER_ACTION
+    queryReportRef: REP-07
+    requiredPermissions: [PERM-REPORT-COST]
+    syncTriggers: []

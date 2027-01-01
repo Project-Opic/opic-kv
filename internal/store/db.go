@@ -155,3 +155,36 @@ func LastID(db *gorm.DB) (int64, error) {
 	err := db.Raw("SELECT LASTVAL()").Scan(&id).Error
 	return id, err
 }
+
+
+// QueryPageKV 通用分页查询（opic-kv 域，v1 只读）
+func QueryPageKV(table string, page, size int) ([]map[string]any, int64, error) {
+	if page < 1 { page = 1 }
+	if size < 1 || size > 200 { size = 20 }
+	var total int64
+	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM %s", table)
+	if err := DB.Raw(countSQL).Scan(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	sql := fmt.Sprintf("SELECT * FROM %s LIMIT %d OFFSET %d", table, size, (page-1)*size)
+	rows, err := List(DB, sql)
+	if err != nil {
+		return nil, total, err
+	}
+	return rows, total, nil
+}
+
+// QueryByIDKV 通用按首列（PK）查单条
+func QueryByIDKV(table, id string) (map[string]any, error) {
+	sql := fmt.Sprintf("SELECT * FROM %s", table)
+	rows, err := List(DB, sql)
+	if err != nil { return nil, err }
+	for _, m := range rows {
+		for _, v := range m {
+			if fmt.Sprintf("%v", v) == id {
+				return m, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("记录不存在: %s", id)
+}

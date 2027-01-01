@@ -1,25 +1,22 @@
-# opic-techbase 后端镜像(gopherforge 通用 Dockerfile 模式:多阶段构建)
+# opic-kv 后端镜像（基于 opic-techbase gopherforge 多阶段构建模式）
 FROM golang:1.27-alpine AS builder
 ENV GOPROXY=https://goproxy.cn,direct
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/techbase ./cmd/techbase
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/mcpserver ./cmd/mcpserver
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/opic-kv ./cmd/techbase
 
 FROM alpine:3.20
-# 无网络运行时:CA 证书与 zoneinfo 直接取自构建器(golang:1.27-alpine),不依赖 apk 在线安装
-ENV TZ=Asia/Shanghai ZONEINFO=/usr/local/go/lib/time/zoneinfo.zip
+ENV TZ=Asia/Shanghai
 COPY --from=builder /etc/ssl/certs/ /etc/ssl/certs/
-COPY --from=builder /usr/local/go/lib/time/zoneinfo.zip /usr/local/go/lib/time/zoneinfo.zip
 RUN adduser -D -u 10001 app
 WORKDIR /app
-COPY --from=builder /out/techbase ./techbase
-COPY --from=builder /out/mcpserver ./mcpserver
+COPY --from=builder /out/opic-kv ./opic-kv
 COPY configs ./configs
 COPY models ./models
 COPY migrations ./migrations
+COPY --from=builder /src/frontend/dist ./frontend/dist
 USER app
-EXPOSE 9680 9681
-ENTRYPOINT ["/app/techbase"]
+EXPOSE 9680
+ENTRYPOINT ["/app/opic-kv"]

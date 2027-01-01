@@ -1,34 +1,489 @@
-# M6 流程模型 - 客户示例域
-# 客户申请审批流：客户经理 -> 部门总经理（两个独立角色，严格串行）
+# M6 流程模型元文件 - m6-flow-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》第四部分（PROC-01~08、PROC-APP-01~05）
 model_type: FLOW
 version: "1.0"
-domain: "客户管理"
+domain: "智算底座KV语义存储"
 
 flows:
-  - id: FLOW-CUSTOMER-APPROVAL
-    name: 客户申请审批
-    flowType: APPROVAL
-    description: 客户申请由客户经理审批，通过后由部门总经理审批
-    businessObjectRefs:
-      - AGG-CUSTOMER-001
-    roleRefs:
-      - ROLE-CUSTOMER-MANAGER
-      - ROLE-DEPT-GM
+  # ══════════════════════════════════════════════════════════
+  # PROC-07 租户开通
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-TENANT-OPEN-001
+    name: 租户开通
+    flowType: COLLABORATION
+    description: 平台管理员发起租户开通申请，平台主管审批后创建租户并启用
+    businessObjectRefs: [AGG-TENANT-001]
+    roleRefs: [ROLE-PLATFORM-ADMIN, ROLE-PLATFORM-LEAD]
     trigger:
-      triggerType: BEHAVIOR
-      behaviorRef: Customer_Submit
-    startActivity: start
-    endActivities: [end_ok, end_reject]
-    nodeGraph:
-      nodes:
-        - { id: start, type: start, name: 开始 }
-        - { id: n1, type: approval_task, name: 客户经理审批, role_ref: CUSTOMER_MANAGER, outcomes: [APPROVE, REJECT] }
-        - { id: n2, type: approval_task, name: 部门总经理审批, role_ref: DEPT_GENERAL_MANAGER, outcomes: [APPROVE, REJECT] }
-        - { id: end_ok, type: end, name: 审批通过结束, result: APPROVED }
-        - { id: end_reject, type: end, name: 驳回结束, result: REJECTED }
-      edges:
-        - { source: start, target: n1 }
-        - { source: n1, target: n2, approval_outcome: APPROVE }
-        - { source: n1, target: end_reject, approval_outcome: REJECT }
-        - { source: n2, target: end_ok, approval_outcome: APPROVE }
-        - { source: n2, target: end_reject, approval_outcome: REJECT }
+      triggerType: MANUAL
+      behaviorRef: Tenant_Submit
+    preconditions: ["租户信息已保存草稿"]
+    postconditions: ["租户已启用或停留待开通"]
+    startActivity: A01
+    endActivities: [A04, A05]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 填写租户信息并保存草稿
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-ADMIN
+        behaviorRef: Tenant_SaveDraft
+        nextActivities: [A03]
+      - activityId: A03
+        name: 提交开通申请
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-ADMIN
+        behaviorRef: Tenant_Submit
+        nextActivities: [A04]
+      - activityId: A04
+        name: 租户开通审批
+        activityType: SUB_FLOW_CALL
+        subFlowRef: FLOW-APPROVAL-TENANT-001
+        nextActivities: [A05, A06]
+      - activityId: A05
+        name: 审批通过生效
+        activityType: END
+      - activityId: A06
+        name: 驳回停留待开通
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-01 命名空间开通
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-NAMESPACE-OPEN-001
+    name: 命名空间开通
+    flowType: COLLABORATION
+    description: 租户管理员在配额内创建命名空间，提交审批后启用
+    businessObjectRefs: [AGG-KV-NAMESPACE-001, AGG-CAPACITY-QUOTA-001]
+    roleRefs: [ROLE-TENANT-ADMIN, ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+      behaviorRef: Namespace_Submit
+    preconditions: ["草稿已保存且通过松校验"]
+    postconditions: ["命名空间已启用或回草稿"]
+    startActivity: A01
+    endActivities: [A04, A05]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 选择池与策略保存草稿
+        activityType: USER_TASK
+        roleRef: ROLE-TENANT-ADMIN
+        behaviorRef: Namespace_SaveDraft
+        nextActivities: [A03]
+      - activityId: A03
+        name: 提交并严校验
+        activityType: USER_TASK
+        roleRef: ROLE-TENANT-ADMIN
+        behaviorRef: Namespace_Submit
+        nextActivities: [A04]
+      - activityId: A04
+        name: 命名空间开通审批
+        activityType: SUB_FLOW_CALL
+        subFlowRef: FLOW-APPROVAL-NAMESPACE-001
+        nextActivities: [A05, A06]
+      - activityId: A05
+        name: 启用生效
+        activityType: END
+      - activityId: A06
+        name: 驳回回草稿
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-02 配额扩容
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-QUOTA-EXPAND-001
+    name: 配额扩容
+    flowType: COLLABORATION
+    description: 租户管理员申请扩容，平台主管审批后新配额生效
+    businessObjectRefs: [AGG-CAPACITY-QUOTA-001]
+    roleRefs: [ROLE-TENANT-ADMIN, ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+      behaviorRef: Quota_ApplyExpand
+    preconditions: ["当前配额生效中"]
+    postconditions: ["新配额生效或原配额保持"]
+    startActivity: A01
+    endActivities: [A03, A04]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 填写目标配额并校验父级余量
+        activityType: USER_TASK
+        roleRef: ROLE-TENANT-ADMIN
+        behaviorRef: Quota_ApplyExpand
+        nextActivities: [A03]
+      - activityId: A03
+        name: 配额扩容审批
+        activityType: SUB_FLOW_CALL
+        subFlowRef: FLOW-APPROVAL-QUOTA-001
+        nextActivities: [A04, A05]
+      - activityId: A04
+        name: 新配额生效旧配额冻结
+        activityType: END
+      - activityId: A05
+        name: 驳回原配额保持
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-03 存储节点上线
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-NODE-ONLINE-001
+    name: 存储节点上线
+    flowType: COLLABORATION
+    description: 运维登记节点、探活通过后入池
+    businessObjectRefs: [AGG-STORAGE-NODE-001, AGG-STORAGE-POOL-001]
+    roleRefs: [ROLE-COMPUTE-OPS]
+    trigger:
+      triggerType: MANUAL
+      behaviorRef: Node_Register
+    preconditions: []
+    postconditions: ["节点已在线或停留待上线"]
+    startActivity: A01
+    endActivities: [A04, A05]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 登记节点
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Node_Register
+        nextActivities: [A03]
+      - activityId: A03
+        name: 探活与容量探测
+        activityType: SERVICE_TASK
+        nextActivities: [A04, A05]
+      - activityId: A04
+        name: 选择存储池入池置在线
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Node_Online
+        nextActivities: []
+      - activityId: A05
+        name: 探活失败停留待上线
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-04 存储节点下线
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-NODE-OFFLINE-001
+    name: 存储节点下线
+    flowType: COLLABORATION
+    description: 两节点审批，通过后迁移数据块并摘除
+    businessObjectRefs: [AGG-STORAGE-NODE-001, AGG-VALUE-BLOCK-001]
+    roleRefs: [ROLE-COMPUTE-OPS, ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+      behaviorRef: Node_RequestOffline
+    preconditions: ["节点状态为在线"]
+    postconditions: ["节点已下线或保持在线"]
+    startActivity: A01
+    endActivities: [A05, A06]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 填写下线原因并申请
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Node_RequestOffline
+        nextActivities: [A03]
+      - activityId: A03
+        name: 节点下线审批
+        activityType: SUB_FLOW_CALL
+        subFlowRef: FLOW-APPROVAL-NODE-OFFLINE-001
+        nextActivities: [A04, A06]
+      - activityId: A04
+        name: 确认执行并置下线中
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Node_ConfirmOffline
+        nextActivities: [A05]
+      - activityId: A05
+        name: 数据迁移完成节点已下线
+        activityType: END
+      - activityId: A06
+        name: 驳回保持在线
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-05 算力通道接入认证
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-CHANNEL-CERT-001
+    name: 算力通道接入认证
+    flowType: COLLABORATION
+    description: 登记通道后执行四项能力探测，根据结论决定是否启用
+    businessObjectRefs: [AGG-COMPUTE-CHANNEL-001]
+    roleRefs: [ROLE-COMPUTE-OPS]
+    trigger:
+      triggerType: MANUAL
+      behaviorRef: Channel_Add
+    preconditions: []
+    postconditions: ["通道已启用或探测失败停用"]
+    startActivity: A01
+    endActivities: [A03, A04, A05]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 登记通道并执行四项探测
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Channel_RunProbe
+        nextActivities: [A03, A04, A05]
+      - activityId: A03
+        name: 四项全通允许启用
+        activityType: END
+      - activityId: A04
+        name: 部分通过允许但标记
+        activityType: END
+      - activityId: A05
+        name: 不可用禁止启用
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-06 告警处置
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-ALARM-HANDLE-001
+    name: 告警处置
+    flowType: COLLABORATION
+    description: 告警生成后由运维认领、处置、关闭
+    businessObjectRefs: [AGG-ALARM-EVENT-001]
+    roleRefs: [ROLE-COMPUTE-OPS]
+    trigger:
+      triggerType: AUTO
+    preconditions: ["告警事件已生成"]
+    postconditions: ["告警已关闭或忽略"]
+    startActivity: A01
+    endActivities: [A04, A05]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 查看详情并认领
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Alarm_Acknowledge
+        nextActivities: [A03]
+      - activityId: A03
+        name: 执行修复
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        nextActivities: [A04, A05]
+      - activityId: A04
+        name: 填写说明并关闭
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Alarm_Close
+        nextActivities: []
+      - activityId: A05
+        name: 无法修复忽略关闭
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        behaviorRef: Alarm_Ignore
+        nextActivities: []
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-08 月度出账
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-BILLING-001
+    name: 月度出账
+    flowType: COLLABORATION
+    description: 账期结束归集用量、计算明细、生成账单并审核发布
+    businessObjectRefs: [AGG-USAGE-RECORD-001, AGG-BILL-001]
+    roleRefs: [ROLE-BILLING-ADMIN, ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: TIMER
+    preconditions: ["账期已结束"]
+    postconditions: ["账单已发布或驳回回草稿"]
+    startActivity: A01
+    endActivities: [A04, A05]
+    activities:
+      - activityId: A01
+        name: 开始
+        activityType: START
+        nextActivities: [A02]
+      - activityId: A02
+        name: 归集用量并计算明细
+        activityType: SERVICE_TASK
+        nextActivities: [A03]
+      - activityId: A03
+        name: 生成账单草稿并提交审核
+        activityType: USER_TASK
+        roleRef: ROLE-BILLING-ADMIN
+        behaviorRef: Bill_SubmitReview
+        nextActivities: [A04]
+      - activityId: A04
+        name: 账单审核
+        activityType: SUB_FLOW_CALL
+        subFlowRef: FLOW-APPROVAL-BILL-001
+        nextActivities: [A05, A06]
+      - activityId: A05
+        name: 发布并冻结明细
+        activityType: END
+      - activityId: A06
+        name: 驳回回草稿
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-APP-01 租户开通审批（单节点）
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-APPROVAL-TENANT-001
+    name: 租户开通审批
+    flowType: APPROVAL
+    description: 平台主管单节点审批
+    businessObjectRefs: [AGG-TENANT-001]
+    roleRefs: [ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+    preconditions: []
+    postconditions: ["审批通过或驳回"]
+    startActivity: A01
+    endActivities: [A02, A03]
+    activities:
+      - activityId: A01
+        name: 平台主管审批
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-LEAD
+        nextActivities: [A02, A03]
+      - activityId: A02
+        name: 通过
+        activityType: END
+      - activityId: A03
+        name: 驳回
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-APP-02 命名空间开通审批（单节点）
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-APPROVAL-NAMESPACE-001
+    name: 命名空间开通审批
+    flowType: APPROVAL
+    description: 平台主管单节点审批
+    businessObjectRefs: [AGG-KV-NAMESPACE-001]
+    roleRefs: [ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+    preconditions: []
+    postconditions: ["审批通过或驳回"]
+    startActivity: A01
+    endActivities: [A02, A03]
+    activities:
+      - activityId: A01
+        name: 平台主管审批
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-LEAD
+        nextActivities: [A02, A03]
+      - activityId: A02
+        name: 通过
+        activityType: END
+      - activityId: A03
+        name: 驳回
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-APP-03 配额扩容审批（单节点）
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-APPROVAL-QUOTA-001
+    name: 配额扩容审批
+    flowType: APPROVAL
+    description: 平台主管单节点审批
+    businessObjectRefs: [AGG-CAPACITY-QUOTA-001]
+    roleRefs: [ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+    preconditions: []
+    postconditions: ["审批通过或驳回"]
+    startActivity: A01
+    endActivities: [A02, A03]
+    activities:
+      - activityId: A01
+        name: 平台主管审批
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-LEAD
+        nextActivities: [A02, A03]
+      - activityId: A02
+        name: 通过新配额生效
+        activityType: END
+      - activityId: A03
+        name: 驳回原配额保持
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-APP-04 节点下线审批（两节点）
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-APPROVAL-NODE-OFFLINE-001
+    name: 节点下线审批
+    flowType: APPROVAL
+    description: 平台主管审批后运维确认执行
+    businessObjectRefs: [AGG-STORAGE-NODE-001]
+    roleRefs: [ROLE-PLATFORM-LEAD, ROLE-COMPUTE-OPS]
+    trigger:
+      triggerType: MANUAL
+    preconditions: []
+    postconditions: ["审批通过并确认执行或驳回"]
+    startActivity: A01
+    endActivities: [A03, A04]
+    activities:
+      - activityId: A01
+        name: 平台主管审批
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-LEAD
+        nextActivities: [A02, A04]
+      - activityId: A02
+        name: 运维确认执行
+        activityType: USER_TASK
+        roleRef: ROLE-COMPUTE-OPS
+        nextActivities: [A03]
+      - activityId: A03
+        name: 通过置下线中
+        activityType: END
+      - activityId: A04
+        name: 驳回保持在线
+        activityType: END
+
+  # ══════════════════════════════════════════════════════════
+  # PROC-APP-05 账单审核（单节点）
+  # ══════════════════════════════════════════════════════════
+  - id: FLOW-APPROVAL-BILL-001
+    name: 账单审核
+    flowType: APPROVAL
+    description: 平台主管单节点审核
+    businessObjectRefs: [AGG-BILL-001]
+    roleRefs: [ROLE-PLATFORM-LEAD]
+    trigger:
+      triggerType: MANUAL
+    preconditions: []
+    postconditions: ["审核通过发布或驳回"]
+    startActivity: A01
+    endActivities: [A02, A03]
+    activities:
+      - activityId: A01
+        name: 平台主管审核
+        activityType: USER_TASK
+        roleRef: ROLE-PLATFORM-LEAD
+        nextActivities: [A02, A03]
+      - activityId: A02
+        name: 通过已发布
+        activityType: END
+      - activityId: A03
+        name: 驳回回草稿
+        activityType: END

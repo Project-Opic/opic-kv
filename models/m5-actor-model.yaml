@@ -1,47 +1,127 @@
-# M5 主体模型 - 客户示例域
+# M5 主体模型元文件 - m5-actor-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》1.5 角色总览 + 8.2/8.3 权限矩阵
 model_type: ACTOR
 version: "1.0"
-domain: "客户管理"
+domain: "智算底座KV语义存储"
+
+actors:
+  - actorId: ACTOR-PLATFORM-ADMIN
+    name: 存储平台管理员
+    actorType: HUMAN
+    roles:
+      - ROLE-PLATFORM-ADMIN
+
+  - actorId: ACTOR-TENANT-ADMIN
+    name: 租户管理员
+    actorType: HUMAN
+    roles:
+      - ROLE-TENANT-ADMIN
+
+  - actorId: ACTOR-COMPUTE-OPS
+    name: 算力运维工程师
+    actorType: HUMAN
+    roles:
+      - ROLE-COMPUTE-OPS
+
+  - actorId: ACTOR-PERF-ANALYST
+    name: 性能分析工程师
+    actorType: HUMAN
+    roles:
+      - ROLE-PERF-ANALYST
+
+  - actorId: ACTOR-PLATFORM-LEAD
+    name: 平台主管
+    actorType: HUMAN
+    roles:
+      - ROLE-PLATFORM-LEAD
+
+  - actorId: ACTOR-BILLING-ADMIN
+    name: 计费管理员
+    actorType: HUMAN
+    roles:
+      - ROLE-BILLING-ADMIN
+
+  - actorId: ACTOR-SYSTEM
+    name: 系统自动执行主体
+    actorType: SYSTEM
+    roles:
+      - ROLE-SYSTEM
 
 roles:
-  - roleId: ROLE-ADMIN
-    name: 系统管理员
-    permissions: ["*"]
-  - roleId: ROLE-SALES
-    name: 业务人员
+  - roleId: ROLE-PLATFORM-ADMIN
+    name: 存储平台管理员
     permissions:
-      - PERM-CUSTOMER-SAVE
-      - PERM-CUSTOMER-SUBMIT
-      - PERM-CUSTOMER-QUERY
-  - roleId: ROLE-CUSTOMER-MANAGER
-    name: 客户经理
-    permissions:
-      - PERM-CUSTOMER-APPROVE-MANAGER
-      - PERM-CUSTOMER-QUERY
-  - roleId: ROLE-DEPT-GM
-    name: 部门总经理
-    permissions:
-      - PERM-CUSTOMER-APPROVE-GM
-      - PERM-CUSTOMER-QUERY
+      - PERM-TENANT-CREATE
+      - PERM-TENANT-SUSPEND
+      - PERM-NAMESPACE-QUERY
+      - PERM-ENTRY-QUERY
+      - PERM-QUOTA-APPROVE
+      - PERM-POOL-MAINTAIN
+      - PERM-CLUSTER-QUERY
+      - PERM-NODE-QUERY
+      - PERM-ALARM-QUERY
+      - PERM-AUDIT-QUERY
+      - PERM-REPORT-HITRATE
+      - PERM-REPORT-CAPACITY
 
-permissions:
-  - permissionId: PERM-CUSTOMER-SAVE
-    targetType: BEHAVIOR
-    targetRef: Customer_SaveAsDraft
-    dataScope: ALL
-  - permissionId: PERM-CUSTOMER-SUBMIT
-    targetType: BEHAVIOR
-    targetRef: Customer_Submit
-    dataScope: ALL
-  - permissionId: PERM-CUSTOMER-QUERY
-    targetType: BEHAVIOR
-    targetRef: Customer_QueryList
-    dataScope: ALL
-  - permissionId: PERM-CUSTOMER-APPROVE-MANAGER
-    targetType: BEHAVIOR
-    targetRef: Customer_ApproveManager
-    dataScope: ALL
-  - permissionId: PERM-CUSTOMER-APPROVE-GM
-    targetType: BEHAVIOR
-    targetRef: Customer_ApproveGM
-    dataScope: ALL
+  - roleId: ROLE-TENANT-ADMIN
+    name: 租户管理员
+    permissions:
+      - PERM-NAMESPACE-CREATE
+      - PERM-NAMESPACE-MAINTAIN
+      - PERM-NAMESPACE-QUERY
+      - PERM-POLICY-MAINTAIN
+      - PERM-ENTRY-QUERY
+      - PERM-QUOTA-APPLY
+      - PERM-ALARM-QUERY
+      - PERM-REPORT-HITRATE
+      - PERM-REPORT-CAPACITY
+
+  - roleId: ROLE-COMPUTE-OPS
+    name: 算力运维工程师
+    permissions:
+      - PERM-CLUSTER-MAINTAIN
+      - PERM-NODE-MAINTAIN
+      - PERM-CHANNEL-MAINTAIN
+      - PERM-CHANNEL-PROBE
+      - PERM-CLIENT-MAINTAIN
+      - PERM-BUFFER-MAINTAIN
+      - PERM-ALARM-MAINTAIN
+      - PERM-ALARM-HANDLE
+      - PERM-NODE-QUERY
+      - PERM-ALARM-QUERY
+      - PERM-ENTRY-QUERY
+      - PERM-REPORT-CHANNEL
+      - PERM-REPORT-DIRECT
+      - PERM-REPORT-ALARM
+
+  - roleId: ROLE-PERF-ANALYST
+    name: 性能分析工程师
+    permissions:
+      - PERM-ENTRY-QUERY
+      - PERM-METRICS-QUERY
+      - PERM-REPORT-HITRATE
+      - PERM-REPORT-CHANNEL
+      - PERM-REPORT-DIRECT
+      - PERM-REPORT-ALARM
+
+  - roleId: ROLE-PLATFORM-LEAD
+    name: 平台主管
+    permissions:
+      - PERM-APPROVAL-EXECUTE
+      - PERM-AUDIT-QUERY
+      - PERM-BILL-QUERY
+      - PERM-REPORT-USAGE
+
+  - roleId: ROLE-BILLING-ADMIN
+    name: 计费管理员
+    permissions:
+      - PERM-BILLING-MAINTAIN
+      - PERM-BILLING-GENERATE
+      - PERM-BILL-QUERY
+      - PERM-REPORT-USAGE
+      - PERM-REPORT-COST
+
+  - roleId: ROLE-SYSTEM
+    name: 系统自动执行主体
+    permissions: []

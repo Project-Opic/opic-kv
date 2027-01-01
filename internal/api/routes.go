@@ -9,8 +9,8 @@ import (
 	"gitcode.com/opic-ontology/opic-techbase/internal/api/adminconsole"
 	"gitcode.com/opic-ontology/opic-techbase/internal/api/auth"
 	"gitcode.com/opic-ontology/opic-techbase/internal/api/business"
-	k8sapi "gitcode.com/opic-ontology/opic-techbase/internal/api/k8s"
 	"gitcode.com/opic-ontology/opic-techbase/internal/api/flow"
+	"gitcode.com/opic-ontology/opic-techbase/internal/api/kv"
 	"gitcode.com/opic-ontology/opic-techbase/internal/api/meta"
 	"gitcode.com/opic-ontology/opic-techbase/internal/api/system"
 	"gitcode.com/opic-ontology/opic-techbase/internal/middleware"
@@ -46,6 +46,9 @@ func SetupRoutes(r *gin.Engine) {
 		authed.POST("/assistant/chat", business.AssistantChat)
 		authed.GET("/assistant/models", business.AssistantModels)
 		authed.GET("/meta/rules", meta.Rules)
+		authed.GET("/kv/schema", kv.Schema)
+		authed.GET("/kv/:alias", kv.List)
+		authed.GET("/kv/:alias/:id", kv.Get)
 
 		// 客户申请(登录即可;业务校验在服务层)
 		authed.GET("/customer", business.CustomerList)
@@ -291,8 +294,4 @@ func SetupRoutes(r *gin.Engine) {
 		authed.PUT("/flow/tasks/:id/urge", perm("flow:task:urge", flow.TaskUrge)...)
 	}
 
-	// K8s 域：/api/v1 与底座 /api 并存，底座既有路由行为不变（A 层回归等价）。
-	v1 := r.Group("/api/v1")
-	k8sapi.Register(v1)
-	k8sapi.RegisterTerminalRoutes(v1)
 }

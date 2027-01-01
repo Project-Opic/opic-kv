@@ -1,83 +1,780 @@
-# MU UI 模型 - 客户示例域
+# MU UI 模型元文件 - mu-ui-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》第八部分（菜单/权限）+ 第九部分（UI 原型）
 model_type: UI
 version: "1.0"
-domain: "客户管理"
+domain: "智算底座KV语义存储"
 
 application:
-  name: 客户管理技术底座
+  name: 智算底座KV语义存储管理平台
   menus:
-    - menuId: menu-customer
-      name: 客户管理
+    - menuId: menu-tenant
+      name: 租户管理
       children:
-        - menuId: menu-customer-apply
-          name: 客户申请
-          screenRef: frmCustomerApply
-        - menuId: menu-customer-query
-          name: 客户查询
-          screenRef: frmCustomerQuery
-    - menuId: menu-workbench
-      name: 审批中心
+        - menuId: menu-tenant-list
+          name: 租户列表
+          screenRef: frmTenantList
+        - menuId: menu-tenant-billing
+          name: 计费规则
+          screenRef: frmBillingRuleList
+        - menuId: menu-tenant-bill
+          name: 账单管理
+          screenRef: frmBillList
+    - menuId: menu-kv
+      name: 存储管理
       children:
-        - menuId: menu-workbench-todo
-          name: 我的待办
-          screenRef: frmTodo
-        - menuId: menu-workbench-done
-          name: 我的已办
-          screenRef: frmDone
-        - menuId: menu-workbench-requested
-          name: 我发起的
-          screenRef: frmRequested
-    - menuId: menu-flow
-      name: 流程管理
+        - menuId: menu-kv-namespace
+          name: 命名空间管理
+          screenRef: frmNamespaceList
+        - menuId: menu-kv-entry
+          name: KV 条目查询
+          screenRef: frmEntryQuery
+        - menuId: menu-kv-policy
+          name: 生命周期策略
+          screenRef: frmPolicyList
+    - menuId: menu-capacity
+      name: 容量管理
       children:
-        - menuId: menu-flow-definition
-          name: 流程定义
-          screenRef: frmFlowDefinition
-        - menuId: menu-flow-instance
-          name: 流程实例
-          screenRef: frmFlowInstance
-        - menuId: menu-flow-task
-          name: 任务管理
-          screenRef: frmFlowTask
-    - menuId: menu-system
-      name: 系统管理
+        - menuId: menu-cap-pool
+          name: 存储池与配额
+          screenRef: frmPoolQuota
+    - menuId: menu-channel
+      name: 算力直通
       children:
-        - menuId: menu-system-user
-          name: 用户管理
-          screenRef: frmUserManage
-        - menuId: menu-system-role
-          name: 角色管理
-          screenRef: frmRoleManage
-        - menuId: menu-system-permission
-          name: 权限管理
-          screenRef: frmPermissionManage
-        - menuId: menu-system-resource
-          name: 资源管理
-          screenRef: frmResourceManage
+        - menuId: menu-ch-channel
+          name: 算力通道
+          screenRef: frmChannelList
+        - menuId: menu-ch-client
+          name: 客户端实例
+          screenRef: frmClientList
+    - menuId: menu-cluster
+      name: 存储集群
+      children:
+        - menuId: menu-cluster-cluster
+          name: 存储集群
+          screenRef: frmClusterList
+        - menuId: menu-cluster-node
+          name: 存储节点
+          screenRef: frmNodeList
+    - menuId: menu-monitor
+      name: 运维监控
+      children:
+        - menuId: menu-mon-metrics
+          name: 实时指标
+          screenRef: frmMetricsQuery
+        - menuId: menu-mon-alarm-rule
+          name: 告警规则
+          screenRef: frmAlarmRuleList
+        - menuId: menu-mon-alarm-event
+          name: 告警处置
+          screenRef: frmAlarmEventList
+    - menuId: menu-report
+      name: 统计报表
+      children:
+        - menuId: menu-rep-hit
+          name: 命中率报表
+          screenRef: frmRepHitRate
+        - menuId: menu-rep-channel
+          name: 通道性能报表
+          screenRef: frmRepChannelPerf
+        - menuId: menu-rep-alarm
+          name: 告警统计报表
+          screenRef: frmRepAlarmStat
+    - menuId: menu-sys
+      name: 系统配置
+      children:
+        - menuId: menu-sys-audit
+          name: 审计日志
+          screenRef: frmAuditLog
 
 screens:
-  - screenId: frmCustomerApply
-    name: 客户申请
-    screenType: SINGLE_FORM
+  # ══════════════════════════════════════════════════════════
+  # 租户列表（列表维护，带审批双按钮）
+  # ══════════════════════════════════════════════════════════
+  - screenId: frmTenantList
+    name: 租户列表
+    screenType: LIST_MAINTENANCE
+    layout: |
+      ┌──────────────────────────────────────────────────────────────┐
+      │ 智算底座KV语义存储管理平台                           [btnLogout] │
+      ├──────────────────────────────────────────────────────────────┤
+      │ 租户列表                                                     │
+      │ [btnAdd 新增租户] [btnExport 导出Excel]                       │
+      │   状态筛选:(cboStatus) 名称搜索:[txtSearch] [btnSearch 查询]   │
+      ├──────────────────────────────────────────────────────────────┤
+      │ @grdTenant                                                   │
+      │  租户编号 | 租户名称 | 计费模式 | 状态 | 容量上限 | 开通时间 | 操作 │
+      ├──────────────────────────────────────────────────────────────┤
+      │ [btnPrev] 1/20 [btnNext]                                     │
+      └──────────────────────────────────────────────────────────────┘
+      弹窗 frmTenantEdit: 名称/计费模式/默认配额/联系人/电话
+        [btnSaveDraft 保存草稿] [btnSubmit 提交开通] [btnCancel 取消]
     elements:
-      - { id: txtCustomerName, type: TEXTBOX, label: 客户名称, required: true, dataBinding: Customer.customerName }
-      - { id: cboCustomerType, type: COMBO, label: 客户类型, required: true, dataBinding: Customer.customerType }
-      - { id: txtIndustry, type: TEXTBOX, label: 所属行业, dataBinding: Customer.industry }
-      - { id: txtContactPerson, type: TEXTBOX, label: 联系人, dataBinding: Customer.contactPerson }
-      - { id: txtContactPhone, type: TEXTBOX, label: 联系电话, dataBinding: Customer.contactPhone }
-      - { id: cboCustomerLevel, type: COMBO, label: 客户等级, required: true, dataBinding: Customer.customerLevel }
-      - { id: txtAddress, type: TEXTBOX, label: 客户地址, dataBinding: Customer.address }
-      - { id: txtaRemark, type: TEXTAREA, label: 备注, dataBinding: Customer.remark }
-    actions:
-      - { actionId: actSaveDraft, name: 暂存, actionType: DRAFT, behaviorRef: Customer_SaveAsDraft }
-      - { actionId: actSubmit, name: 提交, actionType: SUBMIT, behaviorRef: Customer_Submit }
+      - id: txtTenantName
+        type: TEXTBOX
+        label: 租户名称
+        binding: tenant.tenantName
+        behaviorRef: Tenant_SaveDraft
+      - id: selBillingMode
+        type: COMBOBOX
+        label: 计费模式
+        binding: tenant.billingMode
+        dictionaryRef: DICT-BILLING-MODE
+        behaviorRef: Tenant_SaveDraft
+      - id: numDefaultQuota
+        type: NUMBERBOX
+        label: 默认容量上限(GB)
+        binding: tenant.defaultQuotaGB
+        behaviorRef: Tenant_SaveDraft
+      - id: txtContact
+        type: TEXTBOX
+        label: 联系人
+        binding: tenant.contactName
+        behaviorRef: Tenant_SaveDraft
+      - id: txtPhone
+        type: TEXTBOX
+        label: 联系电话
+        binding: tenant.contactPhone
+        behaviorRef: Tenant_SaveDraft
+      - id: btnSaveDraft
+        type: BUTTON
+        label: 保存草稿
+        actionType: DRAFT
+        behaviorRef: Tenant_SaveDraft
+      - id: btnSubmit
+        type: BUTTON
+        label: 提交开通
+        actionType: SUBMIT
+        behaviorRef: Tenant_Submit
+      - id: btnSuspend
+        type: BUTTON
+        label: 停用
+        actionType: EXECUTE
+        behaviorRef: Tenant_Suspend
+      - id: btnEnable
+        type: BUTTON
+        label: 启用
+        actionType: EXECUTE
+        behaviorRef: Tenant_Enable
 
-  - screenId: frmCustomerQuery
-    name: 客户查询
+  # ══════════════════════════════════════════════════════════
+  # 命名空间管理（列表维护，带审批双按钮）
+  # ══════════════════════════════════════════════════════════
+  - screenId: frmNamespaceList
+    name: 命名空间管理
+    screenType: LIST_MAINTENANCE
+    layout: |
+      ┌──────────────────────────────────────────────────────────────┐
+      │ 命名空间管理                                                 │
+      │ [btnAdd 新增命名空间]                                         │
+      │   状态:(cboStatus) 租户:(cboTenant) [btnSearch 查询]         │
+      ├──────────────────────────────────────────────────────────────┤
+      │ @grdNamespace                                                │
+      │  编号 | 名称 | 所属租户 | 存储池 | 配额使用 | 状态 | 操作       │
+      ├──────────────────────────────────────────────────────────────┤
+      │ [btnPrev] 1/20 [btnNext]                                     │
+      └──────────────────────────────────────────────────────────────┘
+      弹窗 frmNamespaceEdit: 名称/租户/存储池/策略/容量上限
+        [btnSaveDraft 保存草稿] [btnSubmit 提交] [btnCancel 取消]
+    elements:
+      - id: txtNsName
+        type: TEXTBOX
+        label: 命名空间名称
+        binding: namespace.nsName
+        behaviorRef: Namespace_SaveDraft
+      - id: selTenant
+        type: COMBOBOX
+        label: 所属租户
+        binding: namespace.tenantId
+        aggregateRef: AGG-TENANT-001
+        behaviorRef: Namespace_SaveDraft
+      - id: selPool
+        type: COMBOBOX
+        label: 存储池
+        binding: namespace.poolId
+        aggregateRef: AGG-STORAGE-POOL-001
+        behaviorRef: Namespace_SaveDraft
+      - id: selPolicy
+        type: COMBOBOX
+        label: 生命周期策略
+        binding: namespace.policyId
+        aggregateRef: AGG-LIFECYCLE-POLICY-001
+        behaviorRef: Namespace_SaveDraft
+      - id: numQuota
+        type: NUMBERBOX
+        label: 容量上限(GB)
+        binding: namespace.quotaGB
+        behaviorRef: Namespace_SaveDraft
+      - id: btnSaveDraft
+        type: BUTTON
+        label: 保存草稿
+        actionType: DRAFT
+        behaviorRef: Namespace_SaveDraft
+      - id: btnSubmit
+        type: BUTTON
+        label: 提交
+        actionType: SUBMIT
+        behaviorRef: Namespace_Submit
+      - id: btnSuspend
+        type: BUTTON
+        label: 停用
+        actionType: EXECUTE
+        behaviorRef: Namespace_Suspend
+      - id: btnEnable
+        type: BUTTON
+        label: 启用
+        actionType: EXECUTE
+        behaviorRef: Namespace_Enable
+      - id: btnRequestDelete
+        type: BUTTON
+        label: 申请删除
+        actionType: EXECUTE
+        behaviorRef: Namespace_RequestDelete
+
+  # ══════════════════════════════════════════════════════════
+  # 算力通道（列表维护）
+  # ══════════════════════════════════════════════════════════
+  - screenId: frmChannelList
+    name: 算力通道
+    screenType: LIST_MAINTENANCE
+    layout: |
+      ┌──────────────────────────────────────────────────────────────┐
+      │ 算力通道                                                     │
+      │ [btnAdd 新增通道] [btnBatchProbe 批量探测]                    │
+      │   厂商:(cboVendor) 结论:(cboProbeResult) [btnSearch 查询]     │
+      ├──────────────────────────────────────────────────────────────┤
+      │ @grdChannel                                                  │
+      │  编号 | 厂商 | 卡型 | 路径 | 探测结论 | 可见性 | 带宽 | 状态 | 操作 │
+      ├──────────────────────────────────────────────────────────────┤
+      │ [btnPrev] 1/20 [btnNext]                                     │
+      └──────────────────────────────────────────────────────────────┘
+      弹窗 frmChannelEdit: 厂商/卡型/直通路径/备注
+        [btnSave 保存] [btnSaveProbe 保存并探测] [btnCancel 取消]
+    elements:
+      - id: selVendor
+        type: COMBOBOX
+        label: 厂商
+        binding: channel.vendor
+        dictionaryRef: DICT-VENDOR
+        behaviorRef: Channel_Add
+      - id: txtCardModel
+        type: TEXTBOX
+        label: 卡型
+        binding: channel.cardModel
+        behaviorRef: Channel_Add
+      - id: selPathType
+        type: COMBOBOX
+        label: 直通路径
+        binding: channel.pathType
+        dictionaryRef: DICT-PATH-TYPE
+        behaviorRef: Channel_Add
+      - id: btnSave
+        type: BUTTON
+        label: 保存
+        actionType: SAVE
+        behaviorRef: Channel_Add
+      - id: btnSaveProbe
+        type: BUTTON
+        label: 保存并探测
+        actionType: SAVE_AND_EXECUTE
+        behaviorRef: Channel_RunProbe
+      - id: btnEnable
+        type: BUTTON
+        label: 启用
+        actionType: EXECUTE
+        behaviorRef: Channel_Enable
+      - id: btnDisable
+        type: BUTTON
+        label: 停用
+        actionType: EXECUTE
+        behaviorRef: Channel_Disable
+
+  # ══════════════════════════════════════════════════════════
+  # KV 条目查询（查询列表）
+  # ══════════════════════════════════════════════════════════
+  - screenId: frmEntryQuery
+    name: KV 条目查询
+    screenType: QUERY_LIST
+    layout: |
+      ┌──────────────────────────────────────────────────────────────┐
+      │ KV 条目查询                                                  │
+      │ 命名空间:(selNamespace) Key前缀:[txtKeyPrefix]                │
+      │ 模型标识:[txtModelTag] 状态:(selStatus)                      │
+      │ 写入时间:[dtpStart] ~ [dtpEnd]                                │
+      │ [btnSearch 查询] [btnReset 重置] [btnExport 导出Excel]        │
+      ├──────────────────────────────────────────────────────────────┤
+      │ @grdEntry                                                    │
+      │  Key | 版本 | 值长度 | 校验和 | 状态 | 命中次数 | 最后命中 | 写入时间 | 操作 │
+      ├──────────────────────────────────────────────────────────────┤
+      │ [btnPrev] 1/20 [btnNext]                                     │
+      └──────────────────────────────────────────────────────────────┘
+    elements:
+      - id: selNamespace
+        type: COMBOBOX
+        label: 命名空间
+        binding: entry.namespaceId
+        aggregateRef: AGG-KV-NAMESPACE-001
+        behaviorRef: Query_EntryList
+      - id: txtKeyPrefix
+        type: TEXTBOX
+        label: Key 前缀
+        binding: entry.cacheKey
+        behaviorRef: Query_EntryList
+      - id: selStatus
+        type: COMBOBOX
+        label: 状态
+        binding: entry.status
+        dictionaryRef: DICT-KVE-STATUS
+        behaviorRef: Query_EntryList
+      - id: btnSearch
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Query_EntryList
+      - id: btnDelete
+        type: BUTTON
+        label: 删除
+        actionType: EXECUTE
+        behaviorRef: Entry_Delete
+
+  # ══════════════════════════════════════════════════════════
+  # 存储池与配额（主从表）
+  # ══════════════════════════════════════════════════════════
+  - screenId: frmPoolQuota
+    name: 存储池与配额
+    screenType: MASTER_DETAIL_FORM
+    layout: |
+      ┌──────────────────────────────────────────────────────────────┐
+      │ 存储池与配额                                                 │
+      ├──────────────────────────────────────────────────────────────┤
+      │ 存储池主表（3 列）                                            │
+      │ @grdPool: 池名称 | EC参数 | 总容量/已用                      │
+      ├──────────────────────────────────────────────────────────────┤
+      │ 选中池的配额明细（内联编辑表格）                               │
+      │ @grdQuota: 租户/命名空间 | 配额上限 | 已用 | 使用率 | 阈值 | 状态 │
+      │ 合计行                                                       │
+      ├──────────────────────────────────────────────────────────────┤
+      │ [btnAdjustQuota 调整配额] [btnSave 保存] [btnCancel 取消]     │
+      └──────────────────────────────────────────────────────────────┘
+    elements:
+      - id: grdPool
+        type: GRID
+        label: 存储池列表
+        binding: pool
+        behaviorRef: Query_NamespaceList
+      - id: grdQuota
+        type: GRID
+        label: 配额明细
+        binding: quota
+        behaviorRef: Query_NamespaceList
+      - id: btnAdjustQuota
+        type: BUTTON
+        label: 调整配额
+        actionType: EXECUTE
+        behaviorRef: Quota_ApplyExpand
+      - id: btnAddPool
+        type: BUTTON
+        label: 新增存储池
+        actionType: EXECUTE
+        behaviorRef: Pool_Add
+      - id: btnDisablePool
+        type: BUTTON
+        label: 停用存储池
+        actionType: EXECUTE
+        behaviorRef: Pool_Disable
+      - id: btnApproveExpand
+        type: BUTTON
+        label: 审批扩容
+        actionType: EXECUTE
+        behaviorRef: Quota_ApproveExpand
+      - id: btnReportCapacityQuota
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_CapacityQuota
+      - id: btnReportDirectSuccess
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_DirectSuccess
+      - id: btnReportUsageBill
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_UsageBill
+      - id: btnReportCostAllocation
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_CostAllocation
+
+  # ══════════════════════════════════════════════════════════
+  # 其余屏幕登记（简化为列表维护或查询列表，字段与行为引用省略）
+  # ══════════════════════════════════════════════════════════
+  - screenId: frmBillingRuleList
+    name: 计费规则
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtBillingName
+        type: TEXTBOX
+        label: 规则名称
+        binding: billingRule.billingName
+        behaviorRef: BillingRule_Add
+      - id: btnDisable
+        type: BUTTON
+        label: 停用
+        actionType: EXECUTE
+        behaviorRef: BillingRule_Disable
+
+  - screenId: frmBillList
+    name: 账单管理
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtPeriod
+        type: TEXTBOX
+        label: 账期
+        binding: bill.periodYm
+        behaviorRef: Query_BillList
+      - id: btnGenerate
+        type: BUTTON
+        label: 出账
+        actionType: EXECUTE
+        behaviorRef: Bill_Generate
+      - id: btnSubmitReview
+        type: BUTTON
+        label: 提交审核
+        actionType: SUBMIT
+        behaviorRef: Bill_SubmitReview
+      - id: btnAdjust
+        type: BUTTON
+        label: 调整
+        actionType: EXECUTE
+        behaviorRef: Bill_Adjust
+
+  - screenId: frmPolicyList
+    name: 生命周期策略
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtPolicyName
+        type: TEXTBOX
+        label: 策略名称
+        binding: policy.policyName
+        behaviorRef: Policy_SaveDraft
+      - id: btnSubmit
+        type: BUTTON
+        label: 提交
+        actionType: SUBMIT
+        behaviorRef: Policy_Submit
+      - id: btnDisable
+        type: BUTTON
+        label: 停用
+        actionType: EXECUTE
+        behaviorRef: Policy_Disable
+
+  - screenId: frmClientList
+    name: 客户端实例
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtClientName
+        type: TEXTBOX
+        label: 实例名称
+        binding: client.clientName
+        behaviorRef: Client_Register
+      - id: btnDeregister
+        type: BUTTON
+        label: 注销
+        actionType: EXECUTE
+        behaviorRef: Client_Deregister
+      - id: btnHeartbeat
+        type: BUTTON
+        label: 心跳
+        actionType: EXECUTE
+        behaviorRef: Client_Heartbeat
+      - id: btnBufferRegister
+        type: BUTTON
+        label: 注册缓冲
+        actionType: EXECUTE
+        behaviorRef: Buffer_Register
+      - id: btnBufferUnregister
+        type: BUTTON
+        label: 注销缓冲
+        actionType: EXECUTE
+        behaviorRef: Buffer_Unregister
+
+  - screenId: frmClusterList
+    name: 存储集群
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtClusterName
+        type: TEXTBOX
+        label: 集群名称
+        binding: cluster.clusterName
+        behaviorRef: Cluster_Add
+      - id: btnProbe
+        type: BUTTON
+        label: 探活
+        actionType: EXECUTE
+        behaviorRef: Cluster_Probe
+
+  - screenId: frmNodeList
+    name: 存储节点
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtNodeName
+        type: TEXTBOX
+        label: 节点名称
+        binding: node.nodeName
+        behaviorRef: Node_Register
+      - id: btnOnline
+        type: BUTTON
+        label: 上线
+        actionType: EXECUTE
+        behaviorRef: Node_Online
+      - id: btnRequestOffline
+        type: BUTTON
+        label: 申请下线
+        actionType: EXECUTE
+        behaviorRef: Node_RequestOffline
+      - id: btnConfirmOffline
+        type: BUTTON
+        label: 确认下线
+        actionType: EXECUTE
+        behaviorRef: Node_ConfirmOffline
+
+  - screenId: frmMetricsQuery
+    name: 实时指标
     screenType: QUERY_LIST
     elements:
-      - { id: txtCustomerNo, type: TEXTBOX, label: 客户编号, dataBinding: Customer.customerNo }
-      - { id: txtCustomerName, type: TEXTBOX, label: 客户名称, dataBinding: Customer.customerName }
-      - { id: cboStatus, type: COMBO, label: 审批状态, dataBinding: Customer.status }
-    actions:
-      - { actionId: actQuery, name: 查询, actionType: BUTTON, behaviorRef: Customer_QueryList }
+      - id: selSubjectType
+        type: COMBOBOX
+        label: 主体类型
+        binding: snapshot.subjectType
+        dictionaryRef: DICT-MTR-SUBJECT
+        behaviorRef: Query_AlarmList
+      - id: btnQuery
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Query_NodeList
+
+  - screenId: frmAlarmRuleList
+    name: 告警规则
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: txtRuleName
+        type: TEXTBOX
+        label: 规则名称
+        binding: alarmRule.ruleName
+        behaviorRef: AlarmRule_Add
+      - id: btnDisable
+        type: BUTTON
+        label: 停用
+        actionType: EXECUTE
+        behaviorRef: AlarmRule_Disable
+
+  - screenId: frmAlarmEventList
+    name: 告警处置
+    screenType: LIST_MAINTENANCE
+    elements:
+      - id: selAlarmLevel
+        type: COMBOBOX
+        label: 级别
+        binding: alarmEvent.level
+        dictionaryRef: DICT-ALARM-LEVEL
+        behaviorRef: Query_AlarmList
+      - id: btnAcknowledge
+        type: BUTTON
+        label: 认领
+        actionType: EXECUTE
+        behaviorRef: Alarm_Acknowledge
+      - id: btnClose
+        type: BUTTON
+        label: 关闭
+        actionType: EXECUTE
+        behaviorRef: Alarm_Close
+      - id: btnIgnore
+        type: BUTTON
+        label: 忽略
+        actionType: EXECUTE
+        behaviorRef: Alarm_Ignore
+
+  - screenId: frmRepHitRate
+    name: 命中率报表
+    screenType: QUERY_LIST
+    elements:
+      - id: dtpRange
+        type: DATE_RANGE
+        label: 时间范围
+        binding: report.filter
+        behaviorRef: Report_HitRate
+      - id: btnQuery
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_HitRate
+      - id: btnReportCapacityQuota
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_CapacityQuota
+
+  - screenId: frmRepChannelPerf
+    name: 通道性能报表
+    screenType: QUERY_LIST
+    elements:
+      - id: dtpRange
+        type: DATE_RANGE
+        label: 时间范围
+        binding: report.filter
+        behaviorRef: Report_ChannelPerf
+      - id: btnQuery
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_ChannelPerf
+      - id: btnReportDirectSuccess
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_DirectSuccess
+
+  - screenId: frmRepAlarmStat
+    name: 告警统计报表
+    screenType: QUERY_LIST
+    elements:
+      - id: dtpRange
+        type: DATE_RANGE
+        label: 时间范围
+        binding: report.filter
+        behaviorRef: Report_AlarmStat
+      - id: btnQuery
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_AlarmStat
+      - id: btnReportUsageBill
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_UsageBill
+      - id: btnReportCostAllocation
+        type: BUTTON
+        label: 查询
+        actionType: QUERY
+        behaviorRef: Report_CostAllocation
+
+  - screenId: frmAuditLog
+    name: 审计日志
+    screenType: QUERY_LIST
+    elements:
+      - id: txtOperator
+        type: TEXTBOX
+        label: 操作人
+        binding: audit.operator
+        behaviorRef: Query_AuditLog
+
+# ══════════════════════════════════════════════════════════
+# 权限矩阵（菜单可见性）
+# ══════════════════════════════════════════════════════════
+permissions:
+  - permissionId: PERM-TENANT-CREATE
+    name: 租户开通与维护
+    allowedRoles: [ROLE-PLATFORM-ADMIN]
+  - permissionId: PERM-TENANT-SUSPEND
+    name: 租户停用/启用
+    allowedRoles: [ROLE-PLATFORM-ADMIN]
+  - permissionId: PERM-NAMESPACE-CREATE
+    name: 命名空间开通
+    allowedRoles: [ROLE-TENANT-ADMIN]
+  - permissionId: PERM-NAMESPACE-MAINTAIN
+    name: 命名空间维护
+    allowedRoles: [ROLE-TENANT-ADMIN]
+  - permissionId: PERM-NAMESPACE-QUERY
+    name: 命名空间查询
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-TENANT-ADMIN]
+  - permissionId: PERM-POLICY-MAINTAIN
+    name: 生命周期策略维护
+    allowedRoles: [ROLE-TENANT-ADMIN]
+  - permissionId: PERM-QUOTA-APPLY
+    name: 配额扩容申请
+    allowedRoles: [ROLE-TENANT-ADMIN]
+  - permissionId: PERM-QUOTA-APPROVE
+    name: 配额扩容审批
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-PLATFORM-LEAD]
+  - permissionId: PERM-POOL-MAINTAIN
+    name: 存储池维护
+    allowedRoles: [ROLE-PLATFORM-ADMIN]
+  - permissionId: PERM-CLUSTER-MAINTAIN
+    name: 存储集群维护
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-CLUSTER-QUERY
+    name: 存储集群查询
+    allowedRoles: [ROLE-PLATFORM-ADMIN]
+  - permissionId: PERM-NODE-MAINTAIN
+    name: 存储节点维护
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-NODE-QUERY
+    name: 存储节点查询
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-COMPUTE-OPS]
+  - permissionId: PERM-CHANNEL-MAINTAIN
+    name: 算力通道维护
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-CHANNEL-PROBE
+    name: 通道能力探测
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-CLIENT-MAINTAIN
+    name: 客户端实例维护
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-BUFFER-MAINTAIN
+    name: 显存缓冲注册维护
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-ALARM-MAINTAIN
+    name: 告警规则维护
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-ALARM-HANDLE
+    name: 告警处置
+    allowedRoles: [ROLE-COMPUTE-OPS]
+  - permissionId: PERM-ALARM-QUERY
+    name: 告警查询
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-TENANT-ADMIN, ROLE-COMPUTE-OPS]
+  - permissionId: PERM-AUDIT-QUERY
+    name: 审计日志查询
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-PLATFORM-LEAD]
+  - permissionId: PERM-BILLING-MAINTAIN
+    name: 计费规则维护
+    allowedRoles: [ROLE-BILLING-ADMIN]
+  - permissionId: PERM-BILLING-GENERATE
+    name: 出账
+    allowedRoles: [ROLE-BILLING-ADMIN]
+  - permissionId: PERM-BILL-QUERY
+    name: 账单查询
+    allowedRoles: [ROLE-PLATFORM-LEAD, ROLE-BILLING-ADMIN]
+  - permissionId: PERM-ENTRY-QUERY
+    name: KV 条目查询
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-TENANT-ADMIN, ROLE-COMPUTE-OPS, ROLE-PERF-ANALYST]
+  - permissionId: PERM-METRICS-QUERY
+    name: 实时指标查询
+    allowedRoles: [ROLE-PERF-ANALYST]
+  - permissionId: PERM-APPROVAL-EXECUTE
+    name: 审批执行
+    allowedRoles: [ROLE-PLATFORM-LEAD]
+  - permissionId: PERM-REPORT-HITRATE
+    name: 命中率报表查看
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-TENANT-ADMIN, ROLE-PERF-ANALYST]
+  - permissionId: PERM-REPORT-CHANNEL
+    name: 通道性能报表查看
+    allowedRoles: [ROLE-COMPUTE-OPS, ROLE-PERF-ANALYST]
+  - permissionId: PERM-REPORT-CAPACITY
+    name: 容量报表查看
+    allowedRoles: [ROLE-PLATFORM-ADMIN, ROLE-TENANT-ADMIN]
+  - permissionId: PERM-REPORT-DIRECT
+    name: 直通成功率报表查看
+    allowedRoles: [ROLE-COMPUTE-OPS, ROLE-PERF-ANALYST]
+  - permissionId: PERM-REPORT-ALARM
+    name: 告警统计报表查看
+    allowedRoles: [ROLE-COMPUTE-OPS, ROLE-PERF-ANALYST]
+  - permissionId: PERM-REPORT-USAGE
+    name: 用量账单报表查看
+    allowedRoles: [ROLE-PLATFORM-LEAD, ROLE-BILLING-ADMIN]
+  - permissionId: PERM-REPORT-COST
+    name: 成本分摊报表查看
+    allowedRoles: [ROLE-BILLING-ADMIN]

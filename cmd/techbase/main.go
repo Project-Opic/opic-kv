@@ -22,6 +22,7 @@ import (
 	"gitcode.com/opic-ontology/opic-techbase/internal/config"
 	"gitcode.com/opic-ontology/opic-techbase/internal/infra"
 	"gitcode.com/opic-ontology/opic-techbase/internal/middleware"
+	"gitcode.com/opic-ontology/opic-techbase/internal/api/kv"
 	"gitcode.com/opic-ontology/opic-techbase/internal/pkg/ontology"
 	"gitcode.com/opic-ontology/opic-techbase/internal/service"
 	"gitcode.com/opic-ontology/opic-techbase/internal/store"
@@ -62,7 +63,8 @@ func main() {
 	}
 
 	// 本体注册表 + 种子
-	ontology.Load()
+	reg := ontology.Load()
+	kv.SetRegistry(reg)
 	if err := service.EnsureSeed(); err != nil {
 		logger.Fatalf("[致命] 种子数据失败: %v", err)
 	}

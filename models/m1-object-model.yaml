@@ -1,38 +1,45 @@
-# M1 对象模型 - 客户示例域
+# M1 对象模型元文件 - m1-object-model.yaml
+# 依据《智算底座KV语义存储 需求规格说明书-V10.md》第二部分（2.1~2.17）
 model_type: OBJECT
-version: "1.0"
-domain: "客户管理"
+version: "2.1"
+domain: "智算底座KV语义存储"
 
 aggregates:
-  - id: AGG-CUSTOMER-001
-    name: 客户
-    alias: Customer
+  # ══════════════════════════════════════════════════════════
+  # 租户（主数据）
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-TENANT-001
+    name: 租户
+    alias: Tenant
     aggregateType: AGGREGATE_ROOT
-    description: 客户申请登记对象（示例业务，用于验证技术底座）
-    lifecycle: [草稿, 待客户经理审批, 待部门总经理审批, 已通过, 已驳回]
-    tags: [示例域]
+    description: 使用本平台 KV 存储能力的组织单元，是隔离、配额与计费的边界
+    lifecycle: [待开通, 启用, 停用]
+    tags: [主数据, 计费域]
     attributes:
-      - name: customerNo
-        label: 客户编号
+      - name: tenantNo
+        label: 租户编号
         type: String
         required: true
         unique: true
-      - name: customerName
-        label: 客户名称
+      - name: tenantName
+        label: 租户名称
         type: String
         required: true
-      - name: customerType
-        label: 客户类型
+        unique: true
+        refRules:
+          - name: 租户名称长度
+            description: 租户名称 2-64 字符
+            expression: "LENGTH(value) >= 2 and LENGTH(value) <= 64"
+            violationMessage: 租户名称长度必须在 2-64 之间
+            enforcedAt: ALWAYS
+      - name: billingMode
+        label: 计费模式
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-CUSTOMER-TYPE
-          typeCode: CUSTOMER_TYPE
+          dictionaryId: DICT-BILLING-MODE
+          typeCode: BILLING_MODE
         required: true
-      - name: industry
-        label: 所属行业
-        type: String
-        required: false
-      - name: contactPerson
+      - name: contactName
         label: 联系人
         type: String
         required: false
@@ -40,63 +47,1425 @@ aggregates:
         label: 联系电话
         type: String
         required: false
-      - name: customerLevel
-        label: 客户等级
+        refRules:
+          - name: 联系电话格式
+            description: 手机 11 位或含区号座机
+            expression: "REGEX(value, '^1[3-9]\\d{9}$') or REGEX(value, '^0\\d{2,3}-\\d{7,8}$')"
+            violationMessage: 联系电话格式不正确
+            enforcedAt: ALWAYS
+      - name: status
+        label: 状态
         type: DictionaryRef
         dictionaryRef:
-          dictionaryId: DICT-CUSTOMER-LEVEL
-          typeCode: CUSTOMER_LEVEL
+          dictionaryId: DICT-TENANT-STATUS
+          typeCode: TENANT_STATUS
         required: true
-      - name: address
-        label: 客户地址
-        type: String
+      - name: defaultQuotaGB
+        label: 默认容量上限
+        type: Decimal
+        required: false
+        refRules:
+          - name: 默认配额必须为正
+            description: 若填写则必须大于 0
+            expression: "value is None or value > 0"
+            violationMessage: 默认容量上限必须大于 0
+            enforcedAt: ALWAYS
+      - name: openTime
+        label: 开通时间
+        type: DateTime
         required: false
       - name: remark
         label: 备注
         type: String
         required: false
-      - name: status
-        label: 审批状态
-        type: Enum
-        enumValues: [草稿, 待客户经理审批, 待部门总经理审批, 已通过, 已驳回]
+    invariants:
+      - name: 停用租户不得新增命名空间
+        description: 状态为「停用」时不允许其下新增命名空间
+        expression: "self.status != 'SUSPENDED' or new_namespace_count == 0"
+        violationMessage: 已停用租户不得新增命名空间
+        enforcedAt: SUBMIT
+        ruleRef: INV-01
+
+  # ══════════════════════════════════════════════════════════
+  # KV 命名空间（核心聚合）
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-KV-NAMESPACE-001
+    name: KV命名空间
+    alias: KVNamespace
+    aggregateType: AGGREGATE_ROOT
+    description: 租户内 KV 数据的逻辑隔离单元，承载容量配额、存储池归属与生命周期策略
+    lifecycle: [草稿, 启用, 停用, 待删除, 已删除]
+    tags: [核心域, KV存储域]
+    attributes:
+      - name: nsNo
+        label: 命名空间编号
+        type: String
         required: true
-        defaultValue: 草稿
+        unique: true
+      - name: nsName
+        label: 命名空间名称
+        type: String
+        required: true
+        refRules:
+          - name: 命名空间名称长度
+            description: 2-64 字符
+            expression: "LENGTH(value) >= 2 and LENGTH(value) <= 64"
+            violationMessage: 命名空间名称长度必须在 2-64 之间
+            enforcedAt: ALWAYS
+      - name: tenantId
+        label: 所属租户
+        type: AggregateRootRef
+        targetAggregate: AGG-TENANT-001
+        required: true
+      - name: poolId
+        label: 存储池
+        type: AggregateRootRef
+        targetAggregate: AGG-STORAGE-POOL-001
+        required: true
+      - name: policyId
+        label: 生命周期策略
+        type: AggregateRootRef
+        targetAggregate: AGG-LIFECYCLE-POLICY-001
+        required: false
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-NS-STATUS
+          typeCode: NS_STATUS
+        required: true
+      - name: quotaGB
+        label: 容量上限
+        type: Decimal
+        required: true
+        refRules:
+          - name: 配额必须为正
+            expression: "value > 0"
+            violationMessage: 容量上限必须大于 0
+            enforcedAt: ALWAYS
+      - name: usedGB
+        label: 已用容量
+        type: Decimal
+        required: true
+      - name: entryCount
+        label: KV 条目数
+        type: Integer
+        required: true
+      - name: createTime
+        label: 创建时间
+        type: DateTime
+        required: true
+      - name: suspendTime
+        label: 停用时间
+        type: DateTime
+        required: false
+    invariants:
+      - name: 已用不超过上限
+        description: usedGB 不得超过 quotaGB
+        expression: "self.usedGB <= self.quotaGB"
+        violationMessage: 已用容量超过配额上限
+        enforcedAt: ALWAYS
+        ruleRef: INV-03
+      - name: 停用只读
+        description: 状态为「停用」时其下 KV 条目只读
+        expression: "self.status != 'SUSPENDED' or kv_write_count == 0"
+        violationMessage: 命名空间已停用，KV 条目只读
+        enforcedAt: SUBMIT
+        ruleRef: INV-05
 
-data_dictionaries:
-  - id: DICT-CUSTOMER-TYPE
-    name: 客户类型字典
-    types:
-      - typeCode: CUSTOMER_TYPE
-        typeName: 客户类型
-        items:
-          - code: PERSONAL
-            label: 个人客户
-            enabled: true
-            sortOrder: 10
-          - code: ENTERPRISE
-            label: 企业客户
-            enabled: true
-            sortOrder: 20
-          - code: GOVERNMENT
-            label: 政府客户
-            enabled: true
-            sortOrder: 30
+  # ══════════════════════════════════════════════════════════
+  # KV 条目（不可变版本化，非聚合根——由命名空间聚合承载）
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-KV-ENTRY-001
+    name: KV条目
+    alias: KVEntry
+    aggregateType: AGGREGATE_ROOT
+    description: 一次写入产生的不可变 KV 缓存块元数据；同 Key 再写生成新版本，主键为命名空间+Key+版本号（不分配业务编号，见 3.5.1 例外）
+    lifecycle: [写入中, 有效, 待回收, 已回收, 写入失败]
+    tags: [核心域, KV存储域]
+    attributes:
+      - name: cacheKey
+        label: 缓存键
+        type: String
+        required: true
+        refRules:
+          - name: Key 长度
+            description: 1-256 字节
+            expression: "LENGTH(value) >= 1 and LENGTH(value) <= 256"
+            violationMessage: Key 长度必须在 1-256 字节之间
+            enforcedAt: ALWAYS
+      - name: version
+        label: 版本号
+        type: Integer
+        required: true
+      - name: namespaceId
+        label: 所属命名空间
+        type: AggregateRootRef
+        targetAggregate: AGG-KV-NAMESPACE-001
+        required: true
+      - name: valueBytes
+        label: 值长度
+        type: Integer
+        required: true
+        refRules:
+          - name: 值长度范围
+            description: 0 < valueBytes <= 64 MiB
+            expression: "value > 0 and value <= 67108864"
+            violationMessage: 值长度必须在 1 字节到 64 MiB 之间
+            enforcedAt: ALWAYS
+      - name: blockCount
+        label: 数据块数量
+        type: Integer
+        required: true
+      - name: checksum
+        label: 逻辑校验和
+        type: String
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-KVE-STATUS
+          typeCode: KVE_STATUS
+        required: true
+      - name: writeTime
+        label: 写入时间
+        type: DateTime
+        required: true
+      - name: lastHitTime
+        label: 最后命中时间
+        type: DateTime
+        required: false
+      - name: hitCount
+        label: 命中次数
+        type: Integer
+        required: true
+      - name: modelTag
+        label: 模型标识
+        type: String
+        required: false
+      - name: clientId
+        label: 写入客户端
+        type: AggregateRootRef
+        targetAggregate: AGG-CLIENT-INSTANCE-001
+        required: false
+    invariants:
+      - name: 同 Key 仅一有效版本
+        description: 同一命名空间内同一 cacheKey 同时只能有一个「有效」版本
+        expression: "COUNT(entries where cacheKey=self.cacheKey and status='VALID' and namespaceId=self.namespaceId) <= 1"
+        violationMessage: 同 Key 同时只能有一个有效版本
+        enforcedAt: SUBMIT
+        ruleRef: INV-08
 
-  - id: DICT-CUSTOMER-LEVEL
-    name: 客户等级字典
-    types:
-      - typeCode: CUSTOMER_LEVEL
-        typeName: 客户等级
-        items:
-          - code: NORMAL
-            label: 普通客户
-            enabled: true
-            sortOrder: 10
-          - code: IMPORTANT
-            label: 重要客户
-            enabled: true
-            sortOrder: 20
-          - code: STRATEGIC
-            label: 战略客户
-            enabled: true
-            sortOrder: 30
+  # ══════════════════════════════════════════════════════════
+  # 数据块（KV 值的 EC 分片载体）
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-VALUE-BLOCK-001
+    name: 数据块
+    alias: ValueBlock
+    aggregateType: AGGREGATE_ROOT
+    description: KV 值按 4 MiB 块切分后的存储单元，进一步按 EC 分片落到不同存储节点；主键为条目+块序号+分片序号（不分配业务编号）
+    lifecycle: [正常, 降级, 重建中, 丢失]
+    tags: [核心域, KV存储域]
+    attributes:
+      - name: blockIndex
+        label: 块序号
+        type: Integer
+        required: true
+      - name: shardIndex
+        label: 分片序号
+        type: Integer
+        required: true
+      - name: entryId
+        label: 所属条目
+        type: AggregateRootRef
+        targetAggregate: AGG-KV-ENTRY-001
+        required: true
+      - name: nodeId
+        label: 所属节点
+        type: AggregateRootRef
+        targetAggregate: AGG-STORAGE-NODE-001
+        required: true
+      - name: chunkOffset
+        label: 落盘偏移
+        type: Integer
+        required: true
+      - name: shardBytes
+        label: 分片长度
+        type: Integer
+        required: true
+      - name: shardChecksum
+        label: 分片校验和
+        type: String
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-BLK-STATUS
+          typeCode: BLK_STATUS
+        required: true
+    invariants:
+      - name: 分片构成完整编码组
+        description: 同一 entryId+blockIndex 下的分片序号集合必须恰好构成完整编码组
+        expression: "SET(shardIndex) == SET(RANGE(0, k+m))"
+        violationMessage: 分片序号集合不完整
+        enforcedAt: ALWAYS
+        ruleRef: INV-09
+
+  # ══════════════════════════════════════════════════════════
+  # 生命周期策略（主数据）
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-LIFECYCLE-POLICY-001
+    name: 生命周期策略
+    alias: LifecyclePolicy
+    aggregateType: AGGREGATE_ROOT
+    description: 定义 KV 条目的存活时长、淘汰优先级与回收时的最小保留窗口
+    lifecycle: [启用, 停用]
+    tags: [主数据, KV存储域]
+    attributes:
+      - name: policyNo
+        label: 策略编号
+        type: String
+        required: true
+        unique: true
+      - name: policyName
+        label: 策略名称
+        type: String
+        required: true
+        unique: true
+      - name: ttlSeconds
+        label: 存活时长
+        type: Integer
+        required: true
+        refRules:
+          - name: TTL 下限
+            expression: "value >= 60"
+            violationMessage: 存活时长必须不少于 60 秒
+            enforcedAt: ALWAYS
+      - name: minRetainSeconds
+        label: 最小保留时长
+        type: Integer
+        required: true
+      - name: evictPriority
+        label: 淘汰优先级
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-EVICT-PRIORITY
+          typeCode: EVICT_PRIORITY
+        required: true
+      - name: enabled
+        label: 是否启用
+        type: Boolean
+        required: true
+    invariants:
+      - name: 保留不超存活
+        description: minRetainSeconds 必须小于等于 ttlSeconds
+        expression: "self.minRetainSeconds <= self.ttlSeconds"
+        violationMessage: 最小保留时长不能超过存活时长
+        enforcedAt: ALWAYS
+        ruleRef: INV-11
+
+  # ══════════════════════════════════════════════════════════
+  # 容量配额
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-CAPACITY-QUOTA-001
+    name: 容量配额
+    alias: CapacityQuota
+    aggregateType: AGGREGATE_ROOT
+    description: 租户或命名空间级容量上限与已用量记录
+    lifecycle: [生效, 已冻结]
+    tags: [容量配额域]
+    attributes:
+      - name: quotaNo
+        label: 配额编号
+        type: String
+        required: true
+        unique: true
+      - name: subjectType
+        label: 配额主体类型
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-QUOTA-SUBJECT
+          typeCode: QUOTA_SUBJECT
+        required: true
+      - name: subjectId
+        label: 配额主体
+        type: String
+        required: true
+      - name: quotaGB
+        label: 容量上限
+        type: Decimal
+        required: true
+        refRules:
+          - name: 配额为正
+            expression: "value > 0"
+            violationMessage: 容量上限必须大于 0
+            enforcedAt: ALWAYS
+      - name: usedGB
+        label: 已用容量
+        type: Decimal
+        required: true
+      - name: warnPercent
+        label: 告警阈值
+        type: Decimal
+        required: true
+      - name: effectiveTime
+        label: 生效时间
+        type: DateTime
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-QUOTA-STATUS
+          typeCode: QUOTA_STATUS
+        required: true
+
+  # ══════════════════════════════════════════════════════════
+  # 存储池
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-STORAGE-POOL-001
+    name: 存储池
+    alias: StoragePool
+    aggregateType: AGGREGATE_ROOT
+    description: 3FS 集群内按介质与冗余策略划分的容量池
+    lifecycle: [启用, 维护, 停用]
+    tags: [容量配额域]
+    attributes:
+      - name: poolNo
+        label: 存储池编号
+        type: String
+        required: true
+        unique: true
+      - name: poolName
+        label: 存储池名称
+        type: String
+        required: true
+        unique: true
+      - name: clusterId
+        label: 所属集群
+        type: AggregateRootRef
+        targetAggregate: AGG-STORAGE-CLUSTER-001
+        required: true
+      - name: ecScheme
+        label: EC 参数
+        type: String
+        required: true
+        refRules:
+          - name: EC 仅三档
+            description: 仅允许 4+2 / 6+3 / 8+3
+            expression: "value in ['4+2','6+3','8+3']"
+            violationMessage: EC 参数仅支持 4+2、6+3、8+3 三档
+            enforcedAt: ALWAYS
+      - name: blockSizeMB
+        label: 块大小
+        type: Integer
+        required: true
+      - name: totalGB
+        label: 总容量
+        type: Decimal
+        required: true
+      - name: usedGB
+        label: 已用容量
+        type: Decimal
+        required: true
+      - name: defaultPolicyId
+        label: 默认生命周期策略
+        type: AggregateRootRef
+        targetAggregate: AGG-LIFECYCLE-POLICY-001
+        required: false
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-POOL-STATUS
+          typeCode: POOL_STATUS
+        required: true
+
+  # ══════════════════════════════════════════════════════════
+  # 存储集群
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-STORAGE-CLUSTER-001
+    name: 存储集群
+    alias: StorageCluster
+    aggregateType: AGGREGATE_ROOT
+    description: 一个 3FS vNext 集群的接入信息与运行版本
+    lifecycle: [健康, 降级, 不可用]
+    tags: [存储集群域]
+    attributes:
+      - name: clusterNo
+        label: 集群编号
+        type: String
+        required: true
+        unique: true
+      - name: clusterName
+        label: 集群名称
+        type: String
+        required: true
+        unique: true
+      - name: mgmtEndpoint
+        label: 管理端点
+        type: String
+        required: true
+        unique: true
+        refRules:
+          - name: 端点格式
+            expression: "REGEX(value, '^[^:]+:[0-9]{1,5}$')"
+            violationMessage: 管理端点必须为 host:port 格式
+            enforcedAt: ALWAYS
+      - name: fsVersion
+        label: 3FS 版本
+        type: String
+        required: true
+      - name: sdkVersion
+        label: SDK 版本
+        type: String
+        required: true
+      - name: nodeCount
+        label: 节点数
+        type: Integer
+        required: true
+      - name: healthStatus
+        label: 健康状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-CLU-HEALTH
+          typeCode: CLU_HEALTH
+        required: true
+      - name: lastProbeTime
+        label: 最后探活时间
+        type: DateTime
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 存储节点
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-STORAGE-NODE-001
+    name: 存储节点
+    alias: StorageNode
+    aggregateType: AGGREGATE_ROOT
+    description: 集群内的单台存储节点，承载数据块落盘与容量贡献
+    lifecycle: [待上线, 在线, 维护, 下线中, 已下线]
+    tags: [存储集群域]
+    attributes:
+      - name: nodeNo
+        label: 节点编号
+        type: String
+        required: true
+        unique: true
+      - name: nodeName
+        label: 节点名称
+        type: String
+        required: true
+        unique: true
+      - name: clusterId
+        label: 所属集群
+        type: AggregateRootRef
+        targetAggregate: AGG-STORAGE-CLUSTER-001
+        required: true
+      - name: poolId
+        label: 所属存储池
+        type: AggregateRootRef
+        targetAggregate: AGG-STORAGE-POOL-001
+        required: false
+      - name: mgmtIp
+        label: 管理 IP
+        type: String
+        required: true
+        unique: true
+      - name: diskTotalGB
+        label: 磁盘总量
+        type: Decimal
+        required: true
+      - name: diskFreeGB
+        label: 磁盘可用
+        type: Decimal
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-NODE-STATUS
+          typeCode: NODE_STATUS
+        required: true
+      - name: lastHeartbeat
+        label: 最后心跳
+        type: DateTime
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 算力通道
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-COMPUTE-CHANNEL-001
+    name: 算力通道
+    alias: ComputeChannel
+    aggregateType: AGGREGATE_ROOT
+    description: 一种厂商卡型与直通路径的组合，其能力探测结果决定是否允许启用
+    lifecycle: [启用, 停用]
+    tags: [算力直通域]
+    attributes:
+      - name: channelNo
+        label: 通道编号
+        type: String
+        required: true
+        unique: true
+      - name: vendor
+        label: 厂商
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-VENDOR
+          typeCode: VENDOR
+        required: true
+      - name: cardModel
+        label: 卡型
+        type: String
+        required: true
+      - name: pathType
+        label: 直通路径
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-PATH-TYPE
+          typeCode: PATH_TYPE
+        required: true
+      - name: probeResult
+        label: 能力探测结论
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-PROBE-RESULT
+          typeCode: PROBE_RESULT
+        required: true
+      - name: bwGBps
+        label: 双向带宽
+        type: Decimal
+        required: false
+      - name: visibilityOk
+        label: 可见性结论
+        type: Boolean
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-CHANNEL-STATUS
+          typeCode: CHANNEL_STATUS
+        required: true
+      - name: probeTime
+        label: 探测时间
+        type: DateTime
+        required: false
+    invariants:
+      - name: 探测不可用时不得启用
+        description: 能力探测结论为「不可用」时不得置为「启用」
+        expression: "self.probeResult != 'UNAVAILABLE' or self.status != 'ENABLED'"
+        violationMessage: 探测不可用的通道不得启用
+        enforcedAt: SUBMIT
+        ruleRef: INV-20
+
+  # ══════════════════════════════════════════════════════════
+  # 客户端实例
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-CLIENT-INSTANCE-001
+    name: 客户端实例
+    alias: ClientInstance
+    aggregateType: AGGREGATE_ROOT
+    description: 推理进程侧接入实例，绑定节点与算力卡，是显存缓冲注册与访问计量的主体
+    lifecycle: [在线, 离线, 已注销]
+    tags: [算力直通域]
+    attributes:
+      - name: clientNo
+        label: 实例编号
+        type: String
+        required: true
+        unique: true
+      - name: clientName
+        label: 实例名称
+        type: String
+        required: true
+      - name: tenantId
+        label: 所属租户
+        type: AggregateRootRef
+        targetAggregate: AGG-TENANT-001
+        required: true
+      - name: channelId
+        label: 算力通道
+        type: AggregateRootRef
+        targetAggregate: AGG-COMPUTE-CHANNEL-001
+        required: true
+      - name: hostId
+        label: 节点标识
+        type: String
+        required: true
+      - name: deviceIndex
+        label: 卡序号
+        type: Integer
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-CLIENT-STATUS
+          typeCode: CLIENT_STATUS
+        required: true
+      - name: lastHeartbeat
+        label: 最后心跳
+        type: DateTime
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 显存缓冲注册
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-REGISTERED-BUFFER-001
+    name: 显存缓冲注册
+    alias: RegisteredBuffer
+    aggregateType: AGGREGATE_ROOT
+    description: 客户端向平台登记的显存池区间，记录其 RDMA 注册键与对齐信息
+    lifecycle: [已注册, 已注销, 失效]
+    tags: [算力直通域]
+    attributes:
+      - name: regNo
+        label: 注册编号
+        type: String
+        required: true
+        unique: true
+      - name: clientId
+        label: 所属实例
+        type: AggregateRootRef
+        targetAggregate: AGG-CLIENT-INSTANCE-001
+        required: true
+      - name: deviceAddr
+        label: 设备地址
+        type: String
+        required: true
+      - name: rdmaAddr
+        label: RDMA 地址
+        type: String
+        required: true
+      - name: lengthBytes
+        label: 长度
+        type: Integer
+        required: true
+        refRules:
+          - name: 长度对齐
+            description: 必须为 64 KiB 的整数倍
+            expression: "value % 65536 == 0"
+            violationMessage: 长度必须为 64 KiB 的整数倍
+            enforcedAt: ALWAYS
+      - name: lkey
+        label: 本地键
+        type: String
+        required: true
+      - name: rkey
+        label: 远端键
+        type: String
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-BUF-STATUS
+          typeCode: BUF_STATUS
+        required: true
+
+  # ══════════════════════════════════════════════════════════
+  # 指标快照
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-PERF-SNAPSHOT-001
+    name: 指标快照
+    alias: PerfSnapshot
+    aggregateType: AGGREGATE_ROOT
+    description: 按采集周期固化的性能与用量指标，是报表与告警的数据来源
+    lifecycle: []
+    tags: [运维监控域]
+    attributes:
+      - name: snapNo
+        label: 快照编号
+        type: String
+        required: true
+        unique: true
+      - name: subjectType
+        label: 统计主体类型
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-MTR-SUBJECT
+          typeCode: MTR_SUBJECT
+        required: true
+      - name: subjectId
+        label: 统计主体
+        type: String
+        required: true
+      - name: collectTime
+        label: 采集时间
+        type: DateTime
+        required: true
+      - name: hitRateReq
+        label: 请求命中率
+        type: Decimal
+        required: false
+      - name: hitRateByte
+        label: 字节命中率
+        type: Decimal
+        required: false
+      - name: readGBps
+        label: 读带宽
+        type: Decimal
+        required: false
+      - name: writeGBps
+        label: 写带宽
+        type: Decimal
+        required: false
+      - name: readLatP50
+        label: 读时延 P50
+        type: Decimal
+        required: false
+      - name: readLatP99
+        label: 读时延 P99
+        type: Decimal
+        required: false
+      - name: writeBytes
+        label: 写入量
+        type: Integer
+        required: false
+      - name: readBytes
+        label: 读取量
+        type: Integer
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 告警规则
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-ALARM-RULE-001
+    name: 告警规则
+    alias: AlarmRule
+    aggregateType: AGGREGATE_ROOT
+    description: 定义告警阈值、持续周期与级别
+    lifecycle: [启用, 停用]
+    tags: [运维监控域]
+    attributes:
+      - name: ruleNo
+        label: 规则编号
+        type: String
+        required: true
+        unique: true
+      - name: ruleName
+        label: 规则名称
+        type: String
+        required: true
+        unique: true
+      - name: metricKey
+        label: 监控指标
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-ALARM-METRIC
+          typeCode: ALARM_METRIC
+        required: true
+      - name: operator
+        label: 比较符
+        type: String
+        required: true
+      - name: threshold
+        label: 阈值
+        type: Decimal
+        required: true
+      - name: durationSec
+        label: 持续周期
+        type: Integer
+        required: true
+      - name: level
+        label: 级别
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-ALARM-LEVEL
+          typeCode: ALARM_LEVEL
+        required: true
+      - name: enabled
+        label: 是否启用
+        type: Boolean
+        required: true
+
+  # ══════════════════════════════════════════════════════════
+  # 告警事件
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-ALARM-EVENT-001
+    name: 告警事件
+    alias: AlarmEvent
+    aggregateType: AGGREGATE_ROOT
+    description: 触发的告警及其处置记录
+    lifecycle: [待处置, 处置中, 已关闭, 已忽略]
+    tags: [运维监控域]
+    attributes:
+      - name: eventNo
+        label: 事件编号
+        type: String
+        required: true
+        unique: true
+      - name: ruleId
+        label: 触发规则
+        type: AggregateRootRef
+        targetAggregate: AGG-ALARM-RULE-001
+        required: true
+      - name: subjectId
+        label: 触发对象
+        type: String
+        required: true
+      - name: triggerTime
+        label: 触发时间
+        type: DateTime
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-ALARM-STATUS
+          typeCode: ALARM_STATUS
+        required: true
+      - name: handler
+        label: 处置人
+        type: String
+        required: false
+      - name: handleTime
+        label: 处置时间
+        type: DateTime
+        required: false
+      - name: handleNote
+        label: 处置说明
+        type: String
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 审计记录
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-AUDIT-RECORD-001
+    name: 审计记录
+    alias: AuditRecord
+    aggregateType: AGGREGATE_ROOT
+    description: 关键管理操作留痕；在线保留 180 天，之后归档冷存储再保留 1 年
+    lifecycle: []
+    tags: [系统]
+    attributes:
+      - name: auditNo
+        label: 审计编号
+        type: String
+        required: true
+        unique: true
+      - name: operator
+        label: 操作人
+        type: String
+        required: true
+      - name: actionType
+        label: 操作类型
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-AUDIT-ACTION
+          typeCode: AUDIT_ACTION
+        required: true
+      - name: objectType
+        label: 操作对象类型
+        type: String
+        required: true
+      - name: objectNo
+        label: 操作对象编号
+        type: String
+        required: true
+      - name: actionTime
+        label: 操作时间
+        type: DateTime
+        required: true
+      - name: changeDigest
+        label: 变更摘要
+        type: String
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 审批记录
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-APPROVAL-RECORD-001
+    name: 审批记录
+    alias: ApprovalRecord
+    aggregateType: AGGREGATE_ROOT
+    description: 审批记录，编号前缀 APR（APP 已被审批行为编号占用）
+    lifecycle: []
+    tags: [系统]
+    attributes:
+      - name: approvalNo
+        label: 审批编号
+        type: String
+        required: true
+        unique: true
+      - name: approvalType
+        label: 审批类型
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-APPROVAL-TYPE
+          typeCode: APPROVAL_TYPE
+        required: true
+      - name: bizNo
+        label: 关联单据
+        type: String
+        required: true
+      - name: nodeSeq
+        label: 节点序号
+        type: Integer
+        required: true
+      - name: approverRole
+        label: 审批角色
+        type: String
+        required: true
+      - name: result
+        label: 审批结论
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-APPROVAL-RESULT
+          typeCode: APPROVAL_RESULT
+        required: true
+      - name: opinion
+        label: 审批意见
+        type: String
+        required: false
+      - name: approveTime
+        label: 审批时间
+        type: DateTime
+        required: true
+
+  # ══════════════════════════════════════════════════════════
+  # 计费规则
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-BILLING-RULE-001
+    name: 计费规则
+    alias: BillingRule
+    aggregateType: AGGREGATE_ROOT
+    description: 单价、计费维度、生效期；一租户同时只有一条生效规则
+    lifecycle: [生效, 停用]
+    tags: [租户与计费域]
+    attributes:
+      - name: billingNo
+        label: 规则编号
+        type: String
+        required: true
+        unique: true
+      - name: billingName
+        label: 规则名称
+        type: String
+        required: true
+        unique: true
+      - name: tenantId
+        label: 适用租户
+        type: AggregateRootRef
+        targetAggregate: AGG-TENANT-001
+        required: true
+      - name: pricePerGBHour
+        label: 容量单价
+        type: Decimal
+        required: true
+        refRules:
+          - name: 容量单价非负
+            expression: "value >= 0"
+            violationMessage: 容量单价必须大于等于 0
+            enforcedAt: ALWAYS
+      - name: pricePerGB
+        label: 流量单价
+        type: Decimal
+        required: true
+        refRules:
+          - name: 流量单价非负
+            expression: "value >= 0"
+            violationMessage: 流量单价必须大于等于 0
+            enforcedAt: ALWAYS
+      - name: effectiveFrom
+        label: 生效起始
+        type: Date
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-BILLING-STATUS
+          typeCode: BILLING_STATUS
+        required: true
+
+  # ══════════════════════════════════════════════════════════
+  # 用量记录
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-USAGE-RECORD-001
+    name: 用量记录
+    alias: UsageRecord
+    aggregateType: AGGREGATE_ROOT
+    description: 按周期归集的租户/命名空间用量；回退流量单列照常计费
+    lifecycle: []
+    tags: [租户与计费域]
+    attributes:
+      - name: usageNo
+        label: 用量编号
+        type: String
+        required: true
+        unique: true
+      - name: tenantId
+        label: 租户
+        type: AggregateRootRef
+        targetAggregate: AGG-TENANT-001
+        required: true
+      - name: nsId
+        label: 命名空间
+        type: AggregateRootRef
+        targetAggregate: AGG-KV-NAMESPACE-001
+        required: true
+      - name: periodYm
+        label: 账期
+        type: String
+        required: true
+      - name: capacityGBHour
+        label: 容量用量
+        type: Decimal
+        required: true
+      - name: directTrafficGB
+        label: 直通流量
+        type: Decimal
+        required: true
+      - name: fallbackTrafficGB
+        label: 回退流量
+        type: Decimal
+        required: false
+
+  # ══════════════════════════════════════════════════════════
+  # 账单（含账单明细子实体）
+  # ══════════════════════════════════════════════════════════
+  - id: AGG-BILL-001
+    name: 账单
+    alias: Bill
+    aggregateType: AGGREGATE_ROOT
+    description: 按周期生成的租户账单；发布后明细冻结，调整生成新版本
+    lifecycle: [草稿, 待审核, 已发布, 已调整]
+    tags: [租户与计费域]
+    attributes:
+      - name: billNo
+        label: 账单编号
+        type: String
+        required: true
+        unique: true
+      - name: tenantId
+        label: 租户
+        type: AggregateRootRef
+        targetAggregate: AGG-TENANT-001
+        required: true
+      - name: periodYm
+        label: 账期
+        type: String
+        required: true
+      - name: amount
+        label: 总金额
+        type: Decimal
+        required: true
+      - name: status
+        label: 状态
+        type: DictionaryRef
+        dictionaryRef:
+          dictionaryId: DICT-BILL-STATUS
+          typeCode: BILL_STATUS
+        required: true
+      - name: issueTime
+        label: 出账时间
+        type: DateTime
+        required: false
+    entities:
+      - name: BillItem
+        label: 账单明细
+        attributes:
+          - name: itemType
+            label: 计费项
+            type: DictionaryRef
+            dictionaryRef:
+              dictionaryId: DICT-BILL-ITEM
+              typeCode: BILL_ITEM
+            required: true
+          - name: quantity
+            label: 数量
+            type: Decimal
+            required: true
+          - name: unitPrice
+            label: 单价
+            type: Decimal
+            required: true
+          - name: itemAmount
+            label: 金额
+            type: Decimal
+            required: true
+            refRules:
+              - name: 金额=数量×单价
+                expression: "ABS(value - quantity * unitPrice) < 0.01"
+                violationMessage: 金额必须等于数量乘以单价
+                enforcedAt: ALWAYS
+    invariants:
+      - name: 明细合计等于总金额
+        description: 账单明细金额合计必须等于账单总金额（四舍五入 2 位）
+        expression: "ROUND(SUM(items.itemAmount), 2) == ROUND(self.amount, 2)"
+        violationMessage: 账单明细合计与总金额不一致
+        enforcedAt: SUBMIT
+        ruleRef: INV-25
+
+# ══════════════════════════════════════════════════════════
+# 数据字典
+# ══════════════════════════════════════════════════════════
+dictionaries:
+  - dictionaryId: DICT-BILLING-MODE
+    typeCode: BILLING_MODE
+    name: 计费模式
+    items:
+      - { code: BY_USAGE, label: 按用量 }
+      - { code: BY_CAPACITY, label: 按容量 }
+      - { code: MONTHLY, label: 包年包月 }
+  - dictionaryId: DICT-TENANT-STATUS
+    typeCode: TENANT_STATUS
+    name: 租户状态
+    items:
+      - { code: PENDING, label: 待开通 }
+      - { code: ACTIVE, label: 启用 }
+      - { code: SUSPENDED, label: 停用 }
+  - dictionaryId: DICT-NS-STATUS
+    typeCode: NS_STATUS
+    name: 命名空间状态
+    items:
+      - { code: DRAFT, label: 草稿 }
+      - { code: ACTIVE, label: 启用 }
+      - { code: SUSPENDED, label: 停用 }
+      - { code: PENDING_DELETE, label: 待删除 }
+      - { code: DELETED, label: 已删除 }
+  - dictionaryId: DICT-KVE-STATUS
+    typeCode: KVE_STATUS
+    name: KV 条目状态
+    items:
+      - { code: WRITING, label: 写入中 }
+      - { code: VALID, label: 有效 }
+      - { code: PENDING_RECYCLE, label: 待回收 }
+      - { code: RECYCLED, label: 已回收 }
+      - { code: WRITE_FAILED, label: 写入失败 }
+  - dictionaryId: DICT-BLK-STATUS
+    typeCode: BLK_STATUS
+    name: 数据块状态
+    items:
+      - { code: NORMAL, label: 正常 }
+      - { code: DEGRADED, label: 降级 }
+      - { code: REBUILDING, label: 重建中 }
+      - { code: LOST, label: 丢失 }
+  - dictionaryId: DICT-EVICT-PRIORITY
+    typeCode: EVICT_PRIORITY
+    name: 淘汰优先级
+    items:
+      - { code: LOW, label: 低 }
+      - { code: MEDIUM, label: 中 }
+      - { code: HIGH, label: 高 }
+  - dictionaryId: DICT-QUOTA-SUBJECT
+    typeCode: QUOTA_SUBJECT
+    name: 配额主体类型
+    items:
+      - { code: TENANT, label: 租户 }
+      - { code: NAMESPACE, label: 命名空间 }
+  - dictionaryId: DICT-QUOTA-STATUS
+    typeCode: QUOTA_STATUS
+    name: 配额状态
+    items:
+      - { code: ACTIVE, label: 生效 }
+      - { code: FROZEN, label: 已冻结 }
+  - dictionaryId: DICT-POOL-STATUS
+    typeCode: POOL_STATUS
+    name: 存储池状态
+    items:
+      - { code: ACTIVE, label: 启用 }
+      - { code: MAINTENANCE, label: 维护 }
+      - { code: DISABLED, label: 停用 }
+  - dictionaryId: DICT-CLU-HEALTH
+    typeCode: CLU_HEALTH
+    name: 集群健康状态
+    items:
+      - { code: HEALTHY, label: 健康 }
+      - { code: DEGRADED, label: 降级 }
+      - { code: UNAVAILABLE, label: 不可用 }
+  - dictionaryId: DICT-NODE-STATUS
+    typeCode: NODE_STATUS
+    name: 节点状态
+    items:
+      - { code: PENDING, label: 待上线 }
+      - { code: ONLINE, label: 在线 }
+      - { code: MAINTENANCE, label: 维护 }
+      - { code: DRAINING, label: 下线中 }
+      - { code: OFFLINE, label: 已下线 }
+  - dictionaryId: DICT-VENDOR
+    typeCode: VENDOR
+    name: 厂商
+    items:
+      - { code: NVIDIA, label: NVIDIA }
+      - { code: METAX, label: METAX }
+      - { code: KUNLUN, label: KUNLUN }
+      - { code: ASCEND, label: ASCEND }
+  - dictionaryId: DICT-PATH-TYPE
+    typeCode: PATH_TYPE
+    name: 直通路径类型
+    items:
+      - { code: DMA_BUF, label: dma-buf }
+      - { code: PEERMEM, label: peermem }
+      - { code: URMA, label: URMA }
+  - dictionaryId: DICT-PROBE-RESULT
+    typeCode: PROBE_RESULT
+    name: 通道探测结论
+    items:
+      - { code: FULL, label: 全通 }
+      - { code: PARTIAL, label: 部分 }
+      - { code: UNAVAILABLE, label: 不可用 }
+      - { code: UNPROBED, label: 未探测 }
+  - dictionaryId: DICT-CHANNEL-STATUS
+    typeCode: CHANNEL_STATUS
+    name: 通道状态
+    items:
+      - { code: ENABLED, label: 启用 }
+      - { code: DISABLED, label: 停用 }
+  - dictionaryId: DICT-CLIENT-STATUS
+    typeCode: CLIENT_STATUS
+    name: 客户端状态
+    items:
+      - { code: ONLINE, label: 在线 }
+      - { code: OFFLINE, label: 离线 }
+      - { code: DEREGISTERED, label: 已注销 }
+  - dictionaryId: DICT-BUF-STATUS
+    typeCode: BUF_STATUS
+    name: 缓冲注册状态
+    items:
+      - { code: REGISTERED, label: 已注册 }
+      - { code: UNREGISTERED, label: 已注销 }
+      - { code: INVALID, label: 失效 }
+  - dictionaryId: DICT-MTR-SUBJECT
+    typeCode: MTR_SUBJECT
+    name: 指标主体类型
+    items:
+      - { code: TENANT, label: 租户 }
+      - { code: NAMESPACE, label: 命名空间 }
+      - { code: CHANNEL, label: 通道 }
+      - { code: CLUSTER, label: 集群 }
+  - dictionaryId: DICT-ALARM-METRIC
+    typeCode: ALARM_METRIC
+    name: 告警监控指标
+    items:
+      - { code: CAPACITY_USAGE, label: 容量使用率 }
+      - { code: HIT_RATE, label: 命中率 }
+      - { code: BANDWIDTH, label: 带宽 }
+      - { code: LAT_P99, label: 时延P99 }
+      - { code: PROBE_FAIL, label: 通道探测失败 }
+  - dictionaryId: DICT-ALARM-LEVEL
+    typeCode: ALARM_LEVEL
+    name: 告警级别
+    items:
+      - { code: INFO, label: 提示 }
+      - { code: WARN, label: 警告 }
+      - { code: CRITICAL, label: 严重 }
+  - dictionaryId: DICT-ALARM-STATUS
+    typeCode: ALARM_STATUS
+    name: 告警状态
+    items:
+      - { code: OPEN, label: 待处置 }
+      - { code: ACKNOWLEDGED, label: 处置中 }
+      - { code: CLOSED, label: 已关闭 }
+      - { code: IGNORED, label: 已忽略 }
+  - dictionaryId: DICT-AUDIT-ACTION
+    typeCode: AUDIT_ACTION
+    name: 审计操作类型
+    items:
+      - { code: CREATE, label: 新增 }
+      - { code: UPDATE, label: 修改 }
+      - { code: DELETE, label: 删除 }
+      - { code: APPROVE, label: 审批 }
+      - { code: BILLING, label: 出账 }
+      - { code: PROBE, label: 探测 }
+  - dictionaryId: DICT-APPROVAL-TYPE
+    typeCode: APPROVAL_TYPE
+    name: 审批类型
+    items:
+      - { code: TENANT_OPEN, label: 租户开通 }
+      - { code: NS_OPEN, label: 命名空间开通 }
+      - { code: QUOTA_EXPAND, label: 配额扩容 }
+      - { code: NODE_OFFLINE, label: 节点下线 }
+      - { code: BILL_REVIEW, label: 账单审核 }
+  - dictionaryId: DICT-APPROVAL-RESULT
+    typeCode: APPROVAL_RESULT
+    name: 审批结论
+    items:
+      - { code: APPROVE, label: 通过 }
+      - { code: REJECT, label: 驳回 }
+  - dictionaryId: DICT-BILLING-STATUS
+    typeCode: BILLING_STATUS
+    name: 计费规则状态
+    items:
+      - { code: ACTIVE, label: 生效 }
+      - { code: DISABLED, label: 停用 }
+  - dictionaryId: DICT-BILL-ITEM
+    typeCode: BILL_ITEM
+    name: 计费项类型
+    items:
+      - { code: CAPACITY, label: 容量 }
+      - { code: DIRECT_TRAFFIC, label: 直通流量 }
+      - { code: FALLBACK_TRAFFIC, label: 回退流量 }
+  - dictionaryId: DICT-BILL-STATUS
+    typeCode: BILL_STATUS
+    name: 账单状态
+    items:
+      - { code: DRAFT, label: 草稿 }
+      - { code: PENDING_REVIEW, label: 待审核 }
+      - { code: PUBLISHED, label: 已发布 }
+      - { code: ADJUSTED, label: 已调整 }
+  - dictionaryId: DICT-FAIL-REASON
+    typeCode: FAIL_REASON
+    name: 失败原因
+    items:
+      - { code: REG_FAIL, label: 注册失败 }
+      - { code: EXPORT_FAIL, label: 导出失败 }
+      - { code: PAYLOAD_MISMATCH, label: payload读回不一致 }
+      - { code: VISIBILITY_FAIL, label: 写后不可见 }
+      - { code: TIMEOUT, label: 超时 }
+      - { code: INVALID_ARG, label: 参数非法 }
+      - { code: QUOTA_EXCEED, label: 资源超限 }
+      - { code: OTHER, label: 其他 }
+  - dictionaryId: DICT-EC-SCHEME
+    typeCode: EC_SCHEME
+    name: EC 参数档
+    items:
+      - { code: EC_4_2, label: 4+2 }
+      - { code: EC_6_3, label: 6+3 }
+      - { code: EC_8_3, label: 8+3 }
+
+# ══════════════════════════════════════════════════════════
+# 聚合间关联
+# ══════════════════════════════════════════════════════════
+associations:
+  - source: AGG-TENANT-001
+    target: AGG-KV-NAMESPACE-001
+    type: ONE_TO_MANY
+    description: 租户拥有多个命名空间
+  - source: AGG-KV-NAMESPACE-001
+    target: AGG-KV-ENTRY-001
+    type: ONE_TO_MANY
+    description: 命名空间包含多个 KV 条目
+  - source: AGG-KV-ENTRY-001
+    target: AGG-VALUE-BLOCK-001
+    type: ONE_TO_MANY
+    description: KV 条目切分为多个数据块
+  - source: AGG-STORAGE-CLUSTER-001
+    target: AGG-STORAGE-POOL-001
+    type: ONE_TO_MANY
+    description: 集群划分多个存储池
+  - source: AGG-STORAGE-CLUSTER-001
+    target: AGG-STORAGE-NODE-001
+    type: ONE_TO_MANY
+    description: 集群纳管多个节点
+  - source: AGG-COMPUTE-CHANNEL-001
+    target: AGG-CLIENT-INSTANCE-001
+    type: ONE_TO_MANY
+    description: 通道被多个客户端实例使用
+  - source: AGG-TENANT-001
+    target: AGG-CLIENT-INSTANCE-001
+    type: ONE_TO_MANY
+    description: 租户接入多个客户端实例
+  - source: AGG-TENANT-001
+    target: AGG-BILL-001
+    type: ONE_TO_MANY
+    description: 租户生成多个账单
+  - source: AGG-ALARM-RULE-001
+    target: AGG-ALARM-EVENT-001
+    type: ONE_TO_MANY
+    description: 规则触发多个告警事件
