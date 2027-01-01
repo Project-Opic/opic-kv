@@ -294,4 +294,11 @@ func SetupRoutes(r *gin.Engine) {
 		authed.PUT("/flow/tasks/:id/urge", perm("flow:task:urge", flow.TaskUrge)...)
 	}
 
+	// opic-kv: 前端静态文件托管（NoRoute → frontend/dist）
+	r.Static("/assets", "./frontend/dist/assets")
+	r.StaticFile("/favicon.ico", "./frontend/dist/favicon.ico")
+	r.NoRoute(func(c *gin.Context) {
+		c.File("./frontend/dist/index.html")
+	})
+
 }
