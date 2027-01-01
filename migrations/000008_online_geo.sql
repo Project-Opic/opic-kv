@@ -4,7 +4,7 @@
 -- 2) audit_logs 增补 ip / region / user_agent,登录日志据此呈现登录地域分布。
 -- +goose Up
 
-CREATE TABLE IF NOT EXISTS sys_online_session (
+CREATE TABLE IF NOT EXISTS okv.sys_online_session (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
     username VARCHAR(50) NOT NULL,
@@ -16,8 +16,8 @@ CREATE TABLE IF NOT EXISTS sys_online_session (
     last_active_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
     expire_at BIGINT
 );
-CREATE INDEX IF NOT EXISTS idx_online_session_id ON sys_online_session(session_id);
-CREATE INDEX IF NOT EXISTS idx_online_last_active ON sys_online_session(last_active_at);
+CREATE INDEX IF NOT EXISTS okv.idx_online_session_id ON sys_online_session(session_id);
+CREATE INDEX IF NOT EXISTS okv.idx_online_last_active ON sys_online_session(last_active_at);
 
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS ip VARCHAR(64);
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS region VARCHAR(120);
@@ -27,4 +27,4 @@ ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS user_agent TEXT;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS user_agent;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS region;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS ip;
-DROP TABLE IF EXISTS sys_online_session;
+DROP TABLE IF EXISTS okv.sys_online_session;

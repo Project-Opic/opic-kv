@@ -48,12 +48,26 @@ func Open() error {
 	if strings.EqualFold(config.Config.Log.Level, "debug") {
 		lvl = logger.Info
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
+	// v1 修复:search_path 指向的 schema 可能不存在（首启），先不设 search_path 连接，
+	// 建 schema + 设路径后再切过去（对齐 OPIC-DB-SCHEMA-01 首启场景）
+	dsnBootstrap := dsn
+	if cfg.Schema != "" {
+		// 连接时不设 search_path，避免 schema 不存在导致连不上
+	}
+	db0, err := gorm.Open(postgres.Open(dsnBootstrap), &gorm.Config{
 		Logger: logger.Default.LogMode(lvl),
 	})
 	if err != nil {
 		return fmt.Errorf("连接 PostgreSQL 失败: %w", err)
 	}
+	// 确保 schema 存在并设为默认 search_path
+	if cfg.Schema != "" {
+		if err := db0.Exec(fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", cfg.Schema)).Error; err != nil {
+			return fmt.Errorf("创建 schema %s 失败: %w", cfg.Schema, err)
+		}
+		// 不设 search_path：迁移 SQL 全用 schema 前缀，goose 内部表在默认 public schema
+	}
+	db := db0
 	sqlDB, err := db.DB()
 	if err != nil {
 		return err

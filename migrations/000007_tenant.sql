@@ -2,7 +2,7 @@
 -- 口径:套餐约束"权限范围 + 用户上限 + 存储配额";租户绑定套餐后其用户上限取二者较小值。
 -- +goose Up
 
-CREATE TABLE IF NOT EXISTS sys_tenant_package (
+CREATE TABLE IF NOT EXISTS okv.sys_tenant_package (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS sys_tenant_package (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_tenant (
+CREATE TABLE IF NOT EXISTS okv.sys_tenant (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS sys_tenant (
 
 -- 用户归属租户(可空 = 平台侧账号)
 ALTER TABLE sys_user ADD COLUMN IF NOT EXISTS tenant_id BIGINT;
-CREATE INDEX IF NOT EXISTS idx_user_tenant ON sys_user (tenant_id);
+CREATE INDEX IF NOT EXISTS okv.idx_user_tenant ON sys_user (tenant_id);
 
 -- 管理菜单(幂等)
 INSERT INTO sys_resource (parent_id, name, code, permission_code, type, path, component, icon, sort_order, status)
@@ -74,5 +74,5 @@ WHERE tenant_id IS NULL;
 UPDATE sys_user SET tenant_id = NULL;
 ALTER TABLE sys_user DROP COLUMN IF EXISTS tenant_id;
 DELETE FROM sys_resource WHERE code IN ('menu-system-tenant', 'menu-system-tenant-package');
-DROP TABLE IF EXISTS sys_tenant;
-DROP TABLE IF EXISTS sys_tenant_package;
+DROP TABLE IF EXISTS okv.sys_tenant;
+DROP TABLE IF EXISTS okv.sys_tenant_package;

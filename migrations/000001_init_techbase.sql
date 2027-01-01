@@ -6,9 +6,12 @@
 
 -- +goose Up
 
+-- 创建中心专属 schema（OPIC-DB-SCHEMA-01）
+CREATE SCHEMA IF NOT EXISTS okv;
+
 -- ============ 系统管理(RBAC + ABAC,对应 M5) ============
 
-CREATE TABLE IF NOT EXISTS sys_user (
+CREATE TABLE IF NOT EXISTS okv.sys_user (
     id BIGSERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
@@ -22,7 +25,7 @@ CREATE TABLE IF NOT EXISTS sys_user (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_role (
+CREATE TABLE IF NOT EXISTS okv.sys_role (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(50) UNIQUE NOT NULL,
     code VARCHAR(50) UNIQUE NOT NULL,
@@ -33,7 +36,7 @@ CREATE TABLE IF NOT EXISTS sys_role (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_permission (
+CREATE TABLE IF NOT EXISTS okv.sys_permission (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(100) UNIQUE NOT NULL,
     name VARCHAR(100) NOT NULL,
@@ -45,7 +48,7 @@ CREATE TABLE IF NOT EXISTS sys_permission (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_resource (
+CREATE TABLE IF NOT EXISTS okv.sys_resource (
     id BIGSERIAL PRIMARY KEY,
     parent_id BIGINT DEFAULT 0,
     name VARCHAR(50) NOT NULL,
@@ -62,19 +65,19 @@ CREATE TABLE IF NOT EXISTS sys_resource (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_user_role (
+CREATE TABLE IF NOT EXISTS okv.sys_user_role (
     user_id BIGINT NOT NULL,
     role_id BIGINT NOT NULL,
     PRIMARY KEY (user_id, role_id)
 );
 
-CREATE TABLE IF NOT EXISTS sys_role_permission (
+CREATE TABLE IF NOT EXISTS okv.sys_role_permission (
     role_id BIGINT NOT NULL,
     permission_id BIGINT NOT NULL,
     PRIMARY KEY (role_id, permission_id)
 );
 
-CREATE TABLE IF NOT EXISTS sys_role_resource (
+CREATE TABLE IF NOT EXISTS okv.sys_role_resource (
     role_id BIGINT NOT NULL,
     resource_id BIGINT NOT NULL,
     PRIMARY KEY (role_id, resource_id)
@@ -82,7 +85,7 @@ CREATE TABLE IF NOT EXISTS sys_role_resource (
 
 -- ============ 流程引擎(对应 M6) ============
 
-CREATE TABLE IF NOT EXISTS flow_definition (
+CREATE TABLE IF NOT EXISTS okv.flow_definition (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(50) UNIQUE NOT NULL,
     name VARCHAR(100) NOT NULL,
@@ -98,7 +101,7 @@ CREATE TABLE IF NOT EXISTS flow_definition (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS flow_instance (
+CREATE TABLE IF NOT EXISTS okv.flow_instance (
     id BIGSERIAL PRIMARY KEY,
     def_id BIGINT NOT NULL,
     business_key VARCHAR(50) NOT NULL,
@@ -113,7 +116,7 @@ CREATE TABLE IF NOT EXISTS flow_instance (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS flow_task (
+CREATE TABLE IF NOT EXISTS okv.flow_task (
     id BIGSERIAL PRIMARY KEY,
     instance_id BIGINT NOT NULL,
     activity_id VARCHAR(50) NOT NULL,
@@ -133,7 +136,7 @@ CREATE TABLE IF NOT EXISTS flow_task (
     deadline TEXT
 );
 
-CREATE TABLE IF NOT EXISTS flow_history (
+CREATE TABLE IF NOT EXISTS okv.flow_history (
     id BIGSERIAL PRIMARY KEY,
     instance_id BIGINT NOT NULL,
     activity_id VARCHAR(50),
@@ -149,7 +152,7 @@ CREATE TABLE IF NOT EXISTS flow_history (
 
 -- ============ 审计日志 ============
 
-CREATE TABLE IF NOT EXISTS audit_logs (
+CREATE TABLE IF NOT EXISTS okv.audit_logs (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT,
     username VARCHAR(50),
@@ -160,7 +163,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 -- ============ 示例业务表:客户申请 ============
 
-CREATE TABLE IF NOT EXISTS customer_application (
+CREATE TABLE IF NOT EXISTS okv.customer_application (
     id BIGSERIAL PRIMARY KEY,
     customer_no VARCHAR(50) UNIQUE,
     customer_name VARCHAR(100) NOT NULL,
@@ -181,16 +184,16 @@ CREATE TABLE IF NOT EXISTS customer_application (
 
 -- +goose Down
 
-DROP TABLE IF EXISTS customer_application;
-DROP TABLE IF EXISTS audit_logs;
-DROP TABLE IF EXISTS flow_history;
-DROP TABLE IF EXISTS flow_task;
-DROP TABLE IF EXISTS flow_instance;
-DROP TABLE IF EXISTS flow_definition;
-DROP TABLE IF EXISTS sys_role_resource;
-DROP TABLE IF EXISTS sys_role_permission;
-DROP TABLE IF EXISTS sys_user_role;
-DROP TABLE IF EXISTS sys_resource;
-DROP TABLE IF EXISTS sys_permission;
-DROP TABLE IF EXISTS sys_role;
-DROP TABLE IF EXISTS sys_user;
+DROP TABLE IF EXISTS okv.customer_application;
+DROP TABLE IF EXISTS okv.audit_logs;
+DROP TABLE IF EXISTS okv.flow_history;
+DROP TABLE IF EXISTS okv.flow_task;
+DROP TABLE IF EXISTS okv.flow_instance;
+DROP TABLE IF EXISTS okv.flow_definition;
+DROP TABLE IF EXISTS okv.sys_role_resource;
+DROP TABLE IF EXISTS okv.sys_role_permission;
+DROP TABLE IF EXISTS okv.sys_user_role;
+DROP TABLE IF EXISTS okv.sys_resource;
+DROP TABLE IF EXISTS okv.sys_permission;
+DROP TABLE IF EXISTS okv.sys_role;
+DROP TABLE IF EXISTS okv.sys_user;

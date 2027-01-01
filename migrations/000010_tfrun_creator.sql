@@ -4,9 +4,9 @@
 ALTER TABLE temporalflow_run ADD COLUMN IF NOT EXISTS creator_id BIGINT;
 ALTER TABLE temporalflow_run ADD COLUMN IF NOT EXISTS creator_name TEXT;
 
-CREATE INDEX IF NOT EXISTS idx_tfrun_creator ON temporalflow_run (creator_id);
+CREATE INDEX IF NOT EXISTS okv.okv.idx_tfrun_creator ON temporalflow_run (creator_id);
 
 -- +goose Down
-DROP INDEX IF EXISTS idx_tfrun_creator;
+DROP INDEX IF EXISTS okv.okv.idx_tfrun_creator;
 ALTER TABLE temporalflow_run DROP COLUMN IF EXISTS creator_id;
 ALTER TABLE temporalflow_run DROP COLUMN IF EXISTS creator_name;

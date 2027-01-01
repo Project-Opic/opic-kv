@@ -1,6 +1,6 @@
 -- opic-techbase 管理控制台补齐(gopherforge 基准):公告表 + 管理菜单资源(幂等)
 -- +goose Up
-CREATE TABLE IF NOT EXISTS sys_notice (
+CREATE TABLE IF NOT EXISTS okv.sys_notice (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
     content TEXT,
@@ -47,4 +47,4 @@ WHERE r.code = 'menu-tools' AND NOT EXISTS (SELECT 1 FROM sys_resource WHERE cod
 
 -- +goose Down
 DELETE FROM sys_resource WHERE code IN ('menu-logs','menu-logs-operation','menu-logs-login','menu-logs-audit','menu-logs-online','menu-msg','menu-msg-notice','menu-tools','menu-tools-errcode','menu-tools-monitor');
-DROP TABLE IF EXISTS sys_notice;
+DROP TABLE IF EXISTS okv.sys_notice;

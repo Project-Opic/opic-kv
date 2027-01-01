@@ -8,12 +8,12 @@ log:
   dir: ./log
 
 database:
-  host: ${DB_HOST:-postgres}
-  port: ${DB_PORT:-5432}
-  username: ${DB_USER:-postgres}
-  password: ${DB_PASSWORD:-postgres}
-  dbname: ${DB_NAME:-opicdb}
-  schema: ${DB_SCHEMA:-okv}
+  host: postgres
+  port: 5432
+  username: postgres
+  password: postgres
+  dbname: opicdb
+  schema: 
   sslmode: disable
   minconns: 5
   maxconns: 20

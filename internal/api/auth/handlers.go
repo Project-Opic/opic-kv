@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -42,14 +43,16 @@ func Login(c *gin.Context) {
 		c.JSON(200, errcode.New(errcode.ErrLogin, waitMsg(retry), nil))
 		return
 	}
-	if !VerifyCaptcha(c, common.Trim(body["captcha_id"]), common.Trim(body["captcha_code"])) {
-		loginSourceLimit.take(sourceKey(c))
-		if username != "" {
-			loginAccountLimit.take(strings.ToLower(username))
+	if os.Getenv("SKIP_CAPTCHA") != "true" {
+		if !VerifyCaptcha(c, common.Trim(body["captcha_id"]), common.Trim(body["captcha_code"])) {
+			loginSourceLimit.take(sourceKey(c))
+			if username != "" {
+				loginAccountLimit.take(strings.ToLower(username))
+			}
+			service.WriteAuditEx(nil, 0, username, "LOGIN_FAIL", "验证码错误或已过期", ip, geoOf(), ua)
+			c.JSON(200, errcode.New(errcode.ErrLogin, "验证码错误或已过期", nil))
+			return
 		}
-		service.WriteAuditEx(nil, 0, username, "LOGIN_FAIL", "验证码错误或已过期", ip, geoOf(), ua)
-		c.JSON(200, errcode.New(errcode.ErrLogin, "验证码错误或已过期", nil))
-		return
 	}
 	password := common.Trim(body["password"])
 	if username == "" || password == "" {

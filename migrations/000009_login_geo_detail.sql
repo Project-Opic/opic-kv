@@ -8,11 +8,11 @@ ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 
 -- 地域聚合按 action + 时间窗口过滤,建部分索引避免全表扫。
-CREATE INDEX IF NOT EXISTS idx_audit_logs_login_geo
+CREATE INDEX IF NOT EXISTS okv.idx_audit_logs_login_geo
     ON audit_logs (created_at) WHERE action IN ('LOGIN', 'LOGIN_FAIL');
 
 -- +goose Down
-DROP INDEX IF EXISTS idx_audit_logs_login_geo;
+DROP INDEX IF EXISTS okv.idx_audit_logs_login_geo;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS country;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS province;
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS city;

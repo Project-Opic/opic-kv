@@ -6,7 +6,7 @@
 
 -- ============ 系统管理:组织与岗位 ============
 
-CREATE TABLE IF NOT EXISTS sys_dept (
+CREATE TABLE IF NOT EXISTS okv.sys_dept (
     id BIGSERIAL PRIMARY KEY,
     parent_id BIGINT DEFAULT 0,
     name VARCHAR(80) NOT NULL,
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS sys_dept (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_post (
+CREATE TABLE IF NOT EXISTS okv.sys_post (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS sys_post (
 
 -- ============ 系统管理:字典 ============
 
-CREATE TABLE IF NOT EXISTS sys_dict_type (
+CREATE TABLE IF NOT EXISTS okv.sys_dict_type (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS sys_dict_type (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_dict_item (
+CREATE TABLE IF NOT EXISTS okv.sys_dict_item (
     id BIGSERIAL PRIMARY KEY,
     type_code VARCHAR(64) NOT NULL,
     label VARCHAR(80) NOT NULL,
@@ -51,11 +51,11 @@ CREATE TABLE IF NOT EXISTS sys_dict_item (
     status SMALLINT DEFAULT 1,
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_dict_item_type ON sys_dict_item (type_code);
+CREATE INDEX IF NOT EXISTS okv.idx_dict_item_type ON sys_dict_item (type_code);
 
 -- ============ 系统管理:系统设置 / 通知模板 / 站内信 / 短信 ============
 
-CREATE TABLE IF NOT EXISTS sys_setting (
+CREATE TABLE IF NOT EXISTS okv.sys_setting (
     key VARCHAR(80) PRIMARY KEY,
     value TEXT,
     group_name VARCHAR(40) DEFAULT 'general',
@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS sys_setting (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_notify_template (
+CREATE TABLE IF NOT EXISTS okv.sys_notify_template (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS sys_notify_template (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS sys_inbox (
+CREATE TABLE IF NOT EXISTS okv.sys_inbox (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
     title VARCHAR(200) NOT NULL,
@@ -85,9 +85,9 @@ CREATE TABLE IF NOT EXISTS sys_inbox (
     read_at TEXT,
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_inbox_user ON sys_inbox (user_id);
+CREATE INDEX IF NOT EXISTS okv.idx_inbox_user ON sys_inbox (user_id);
 
-CREATE TABLE IF NOT EXISTS sys_sms_log (
+CREATE TABLE IF NOT EXISTS okv.sys_sms_log (
     id BIGSERIAL PRIMARY KEY,
     phone VARCHAR(30) NOT NULL,
     template_code VARCHAR(64),
@@ -100,15 +100,15 @@ CREATE TABLE IF NOT EXISTS sys_sms_log (
 
 -- ============ 系统监控:指标采样 / 告警 / 定时任务 / 链路 ============
 
-CREATE TABLE IF NOT EXISTS monitor_metric (
+CREATE TABLE IF NOT EXISTS okv.monitor_metric (
     id BIGSERIAL PRIMARY KEY,
     metric VARCHAR(64) NOT NULL,
     value DOUBLE PRECISION NOT NULL,
     recorded_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_metric_name_time ON monitor_metric (metric, id DESC);
+CREATE INDEX IF NOT EXISTS okv.idx_metric_name_time ON monitor_metric (metric, id DESC);
 
-CREATE TABLE IF NOT EXISTS monitor_alert_rule (
+CREATE TABLE IF NOT EXISTS okv.monitor_alert_rule (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(80) NOT NULL,
     metric VARCHAR(64) NOT NULL,
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS monitor_alert_rule (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS monitor_alert_event (
+CREATE TABLE IF NOT EXISTS okv.monitor_alert_event (
     id BIGSERIAL PRIMARY KEY,
     rule_id BIGINT,
     rule_name VARCHAR(80),
@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS monitor_alert_event (
     resolved_at TEXT
 );
 
-CREATE TABLE IF NOT EXISTS monitor_job (
+CREATE TABLE IF NOT EXISTS okv.monitor_job (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(80) NOT NULL,
     cron VARCHAR(64) NOT NULL,
@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS monitor_job (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS monitor_job_run (
+CREATE TABLE IF NOT EXISTS okv.monitor_job_run (
     id BIGSERIAL PRIMARY KEY,
     job_id BIGINT,
     job_name VARCHAR(80),
@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS monitor_job_run (
     error VARCHAR(500)
 );
 
-CREATE TABLE IF NOT EXISTS monitor_trace (
+CREATE TABLE IF NOT EXISTS okv.monitor_trace (
     id BIGSERIAL PRIMARY KEY,
     trace_id VARCHAR(40) NOT NULL,
     method VARCHAR(10),
@@ -175,11 +175,11 @@ CREATE TABLE IF NOT EXISTS monitor_trace (
     client_ip VARCHAR(64),
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_trace_time ON monitor_trace (id DESC);
+CREATE INDEX IF NOT EXISTS okv.idx_trace_time ON monitor_trace (id DESC);
 
 -- ============ 智能客服 ============
 
-CREATE TABLE IF NOT EXISTS im_skill_group (
+CREATE TABLE IF NOT EXISTS okv.im_skill_group (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -189,7 +189,7 @@ CREATE TABLE IF NOT EXISTS im_skill_group (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS im_site (
+CREATE TABLE IF NOT EXISTS okv.im_site (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(80) NOT NULL,
     site_key VARCHAR(64) UNIQUE NOT NULL,
@@ -200,7 +200,7 @@ CREATE TABLE IF NOT EXISTS im_site (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS im_conversation (
+CREATE TABLE IF NOT EXISTS okv.im_conversation (
     id BIGSERIAL PRIMARY KEY,
     public_id VARCHAR(40) NOT NULL,
     visitor_name VARCHAR(80),
@@ -220,9 +220,9 @@ CREATE TABLE IF NOT EXISTS im_conversation (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
     closed_at TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_conv_status ON im_conversation (status);
+CREATE INDEX IF NOT EXISTS okv.idx_conv_status ON im_conversation (status);
 
-CREATE TABLE IF NOT EXISTS im_message (
+CREATE TABLE IF NOT EXISTS okv.im_message (
     id BIGSERIAL PRIMARY KEY,
     conversation_id BIGINT NOT NULL,
     sender_type VARCHAR(20) NOT NULL,
@@ -230,9 +230,9 @@ CREATE TABLE IF NOT EXISTS im_message (
     content TEXT,
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_im_msg_conv ON im_message (conversation_id, id);
+CREATE INDEX IF NOT EXISTS okv.idx_im_msg_conv ON im_message (conversation_id, id);
 
-CREATE TABLE IF NOT EXISTS im_sensitive_word (
+CREATE TABLE IF NOT EXISTS okv.im_sensitive_word (
     id BIGSERIAL PRIMARY KEY,
     word VARCHAR(80) NOT NULL,
     category VARCHAR(40),
@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS im_sensitive_word (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS im_kb_miss (
+CREATE TABLE IF NOT EXISTS okv.im_kb_miss (
     id BIGSERIAL PRIMARY KEY,
     question VARCHAR(500) NOT NULL,
     hit_count INTEGER DEFAULT 1,
@@ -252,7 +252,7 @@ CREATE TABLE IF NOT EXISTS im_kb_miss (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS ticket (
+CREATE TABLE IF NOT EXISTS okv.ticket (
     id BIGSERIAL PRIMARY KEY,
     ticket_no VARCHAR(40) UNIQUE NOT NULL,
     title VARCHAR(200) NOT NULL,
@@ -270,7 +270,7 @@ CREATE TABLE IF NOT EXISTS ticket (
 
 -- ============ AI 与智能体 ============
 
-CREATE TABLE IF NOT EXISTS ai_kb_doc (
+CREATE TABLE IF NOT EXISTS okv.ai_kb_doc (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
     source VARCHAR(120),
@@ -281,7 +281,7 @@ CREATE TABLE IF NOT EXISTS ai_kb_doc (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS ai_kb_chunk (
+CREATE TABLE IF NOT EXISTS okv.ai_kb_chunk (
     id BIGSERIAL PRIMARY KEY,
     doc_id BIGINT NOT NULL,
     seq INTEGER DEFAULT 0,
@@ -289,9 +289,9 @@ CREATE TABLE IF NOT EXISTS ai_kb_chunk (
     tokens INTEGER DEFAULT 0,
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_kb_chunk_doc ON ai_kb_chunk (doc_id, seq);
+CREATE INDEX IF NOT EXISTS okv.idx_kb_chunk_doc ON ai_kb_chunk (doc_id, seq);
 
-CREATE TABLE IF NOT EXISTS ai_agent (
+CREATE TABLE IF NOT EXISTS okv.ai_agent (
     id BIGSERIAL PRIMARY KEY,
     code VARCHAR(64) UNIQUE NOT NULL,
     name VARCHAR(80) NOT NULL,
@@ -305,7 +305,7 @@ CREATE TABLE IF NOT EXISTS ai_agent (
     updated_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS ai_agent_run (
+CREATE TABLE IF NOT EXISTS okv.ai_agent_run (
     id BIGSERIAL PRIMARY KEY,
     agent_id BIGINT,
     agent_name VARCHAR(80),
@@ -318,7 +318,7 @@ CREATE TABLE IF NOT EXISTS ai_agent_run (
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS ai_usage_log (
+CREATE TABLE IF NOT EXISTS okv.ai_usage_log (
     id BIGSERIAL PRIMARY KEY,
     account_id BIGINT,
     model VARCHAR(80),
@@ -330,9 +330,9 @@ CREATE TABLE IF NOT EXISTS ai_usage_log (
     username VARCHAR(50),
     created_at TEXT DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-CREATE INDEX IF NOT EXISTS idx_usage_time ON ai_usage_log (id DESC);
+CREATE INDEX IF NOT EXISTS okv.idx_usage_time ON ai_usage_log (id DESC);
 
-CREATE TABLE IF NOT EXISTS ai_quota (
+CREATE TABLE IF NOT EXISTS okv.ai_quota (
     id BIGSERIAL PRIMARY KEY,
     scope VARCHAR(20) NOT NULL,
     scope_value VARCHAR(80) NOT NULL,
@@ -583,7 +583,7 @@ DELETE FROM sys_resource WHERE code = 'menu-tools-monitor';
 DELETE FROM sys_resource WHERE code LIKE 'menu-monitor%' OR code LIKE 'menu-cs%' OR code LIKE 'menu-ai%'
   OR code IN ('menu-system-dept','menu-system-post','menu-system-dict','menu-system-setting',
               'menu-msg-inbox','menu-msg-template','menu-msg-sms');
-DROP TABLE IF EXISTS ai_quota, ai_usage_log, ai_agent_run, ai_agent, ai_kb_chunk, ai_kb_doc;
-DROP TABLE IF EXISTS ticket, im_kb_miss, im_sensitive_word, im_message, im_conversation, im_site, im_skill_group;
-DROP TABLE IF EXISTS monitor_trace, monitor_job_run, monitor_job, monitor_alert_event, monitor_alert_rule, monitor_metric;
-DROP TABLE IF EXISTS sys_sms_log, sys_inbox, sys_notify_template, sys_setting, sys_dict_item, sys_dict_type, sys_post, sys_dept;
+DROP TABLE IF EXISTS okv.ai_quota, ai_usage_log, ai_agent_run, ai_agent, ai_kb_chunk, ai_kb_doc;
+DROP TABLE IF EXISTS okv.ticket, im_kb_miss, im_sensitive_word, im_message, im_conversation, im_site, im_skill_group;
+DROP TABLE IF EXISTS okv.monitor_trace, monitor_job_run, monitor_job, monitor_alert_event, monitor_alert_rule, monitor_metric;
+DROP TABLE IF EXISTS okv.sys_sms_log, sys_inbox, sys_notify_template, sys_setting, sys_dict_item, sys_dict_type, sys_post, sys_dept;
